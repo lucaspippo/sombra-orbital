@@ -96,9 +96,11 @@ async function boot() {
   FECHAS = f.filter(x => x.captura).sort((a, b) => a.captura.localeCompare(b.captura));
   AUTO = a; cur = FECHAS.length - 1;
   map.addSource('tk', { type: 'geojson', data: tankGeo() });
-  map.addLayer({ id: 'tk-fill', type: 'fill', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'fill-color': FILLCOL, 'fill-opacity': 0.28 } });
+  map.addLayer({ id: 'tk-fill', type: 'fill', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'fill-color': FILLCOL, 'fill-opacity': 0.4 } });
   map.addLayer({ id: 'tk-fix', type: 'fill', source: 'tk', filter: ['==', ['get', 'fixed'], 1], paint: { 'fill-color': '#9aa5bd', 'fill-opacity': 0.12 } });
-  map.addLayer({ id: 'tk-line', type: 'line', source: 'tk', paint: { 'line-color': ['case', ['==', ['get', 'big'], 1], FILLCOL, ['==', ['get', 'fixed'], 1], 'rgba(200,210,230,.55)', 'rgba(255,255,255,.25)'], 'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 4, ['==', ['get', 'big'], 1], 2.2, 0.8] } });
+  map.addLayer({ id: 'tk-line', type: 'line', source: 'tk', paint: { 'line-color': ['case', ['==', ['get', 'big'], 1], FILLCOL, ['==', ['get', 'fixed'], 1], 'rgba(170,195,255,.85)', 'rgba(255,255,255,.3)'], 'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 4, ['==', ['get', 'big'], 1], 2.6, ['==', ['get', 'fixed'], 1], 1.4, 0.8] } });
+  map.addLayer({ id: 'tk-glow', type: 'line', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'line-color': FILLCOL, 'line-width': 8, 'line-blur': 6, 'line-opacity': 0.6 } }, 'tk-line');
+  (function pulse(t) { if (map.getLayer('tk-glow')) map.setPaintProperty('tk-glow', 'line-width', 6 + 6 * (0.5 + 0.5 * Math.sin(t / 380))); requestAnimationFrame(pulse); })(0);
   map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 15.6, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['get', 'lab'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-allow-overlap': false }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.6 } });
   map.on('click', 'tk-fill', e => openTank(e.features[0].properties.id));
   map.on('click', 'tk-fix', e => { const t = TANKS.find(x => x.id === e.features[0].properties.id); toast(`${TECHO[t.techo]} · Ø ${fmt(t.d, 0)} m`); });
