@@ -85,7 +85,8 @@ function showImagery(relId) {
 
 const FILLCOL = ['interpolate', ['linear'], ['get', 'f'], -1, '#6b7590', 0, '#3b82f6', 0.35, '#22d3ee', 0.65, '#ffb547', 1, '#ff5a45'];
 
-map.on('load', async () => {
+map.on('load', () => boot().catch(e => { console.error(e); $('#kpisub').textContent = 'Error: ' + e.message; }));
+async function boot() {
   const [g, f, a] = await Promise.all([
     fetch('data/tanques.geojson').then(r => r.json()),
     fetch('data/fechas.json').then(r => r.json()),
@@ -104,10 +105,16 @@ map.on('load', async () => {
   map.on('mouseenter', 'tk-fill', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'tk-fill', () => map.getCanvas().style.cursor = '');
   drawChart(); render();
+  try { const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?medir=1'); q.make(); $('#qrimg').innerHTML = q.createImgTag(4, 0); } catch (e) {}
+  if (new URLSearchParams(location.search).has('medir')) {
+    const fl = TANKS.filter(t => t.big); cur = Math.floor(Math.random() * FECHAS.length);
+    const t = fl[Math.floor(Math.random() * fl.length)];
+    map.jumpTo({ center: [t.lon, t.lat], zoom: 18.4 }); render(); openTank(t.id); stopPlay(); initSupabase(); return;
+  }
   setTimeout(() => map.flyTo({ center: CENTER, zoom: innerWidth < 720 ? 15.3 : 15.9, pitch: 35, bearing: -15, duration: 7000 }), 300);
   setTimeout(() => { cur = 0; render(); startPlay(); }, 4200);
   initSupabase();
-});
+}
 
 // ---------- línea de tiempo ----------
 function series() { return FECHAS.map(x => ({ ...totals(x.release_id), t: new Date(x.captura).getTime(), x })); }
@@ -161,8 +168,8 @@ function openTank(id, keep) {
   if (sel && sel !== id) map.setFeatureState({ source: 'tk', id: sel }, { sel: false });
   sel = id; map.setFeatureState({ source: 'tk', id }, { sel: true });
   const F = FECHAS[cur], x = fillOf(id, F.release_id);
-  const side = $('#side'); side.style.display = 'block';
-  if (!keep) { stopPlay(); map.flyTo({ center: [t.lon, t.lat], zoom: 18.6, pitch: 0, duration: 1600 }); }
+  const side = $('#side'); side.style.display = 'block'; document.body.classList.add('open');
+  if (!keep) { stopPlay(); map.flyTo({ center: [t.lon, t.lat], zoom: 18.6, pitch: 0, bearing: 0, duration: 1600, padding: innerWidth < 720 ? { bottom: innerHeight * 0.5 } : { right: 340 } }); }
   const prevOut = side.querySelector('#wout')?.value, prevIn = side.querySelector('#win')?.value;
   side.innerHTML = `<button class="x" onclick="closeTank()">×</button>
    <h3>Tanque OSM ${id}</h3>
@@ -173,7 +180,7 @@ function openTank(id, keep) {
    <label>Sombra afuera · W<sub>out</sub> = <b id="vo"></b> m</label><input type="range" id="wout" min="1" max="25" step="0.5" value="${prevOut || 8}">
    <label>Sombra sobre el techo · W<sub>in</sub> = <b id="vi"></b> m</label><input type="range" id="win" min="0" max="25" step="0.5" value="${prevIn || 3}">
    <div class="f" style="margin-top:8px">f = 1 − W<sub>in</sub>/W<sub>out</sub> = <b id="vf"></b> → <b id="vb"></b> bbl</div>
-   <button class="btn" id="save">Guardar mi medición</button>
+   <button class="btn" id="save">Guardar mi medición</button><button class="btn sec" id="otro">Otro tanque al azar</button>
    <div class="f" style="margin-top:8px">Se guarda en Supabase y aparece en vivo en la pantalla grande.</div>`;
   const upd = () => {
     const o = +$('#wout').value, i = Math.min(+$('#win').value, o), f = 1 - i / o;
@@ -186,8 +193,9 @@ function openTank(id, keep) {
   $('#g-src').innerHTML = !x ? 'sin medición para esta foto' : x.src === 'm' ? `<span class="pill m">medido a mano · ${x.n}</span>` : '<span class="pill e">sombra automática (proxy)</span>';
   $('#g-oil').style.height = (g ?? 0) * 100 + '%'; $('#g-roof').style.bottom = (g ?? 0) * 100 + '%';
   $('#save').onclick = () => save(t, upd());
+  $('#otro').onclick = () => { const fl = TANKS.filter(t => t.big); cur = Math.floor(Math.random() * FECHAS.length); render(); openTank(fl[Math.floor(Math.random() * fl.length)].id); };
 }
-function closeTank() { if (sel) map.setFeatureState({ source: 'tk', id: sel }, { sel: false }); sel = null; $('#side').style.display = 'none'; }
+function closeTank() { if (sel) map.setFeatureState({ source: 'tk', id: sel }, { sel: false }); sel = null; $('#side').style.display = 'none'; document.body.classList.remove('open'); }
 
 // ---------- Supabase ----------
 function addManual(r) { (MANUAL[r.release_id] ??= {}); (MANUAL[r.release_id][r.tanque_osm_id] ??= []).push(+r.f); }
