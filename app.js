@@ -200,7 +200,8 @@ function openTank(id, keep) {
 function closeTank() { if (sel) map.setFeatureState({ source: 'tk', id: sel }, { sel: false }); sel = null; $('#side').style.display = 'none'; document.body.classList.remove('open'); }
 
 // ---------- Supabase ----------
-function addManual(r) { (MANUAL[r.release_id] ??= {}); (MANUAL[r.release_id][r.tanque_osm_id] ??= []).push(+r.f); }
+let NMED = 0;
+function addManual(r) { NMED++; const c = document.getElementById('nmed'); if (c) c.textContent = NMED; (MANUAL[r.release_id] ??= {}); (MANUAL[r.release_id][r.tanque_osm_id] ??= []).push(+r.f); }
 
 async function initSupabase() {
   const URL_ = window.SUPABASE_URL, KEY = window.SUPABASE_ANON_KEY;
@@ -210,7 +211,12 @@ async function initSupabase() {
   if (error) { console.warn(error); return; }
   data.forEach(addManual); render();
   sb.channel('mediciones').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mediciones' }, p => {
-    addManual(p.new); render(); toast(`📡 Nueva medición en vivo: tanque ${p.new.tanque_osm_id} → ${Math.round(p.new.f * 100)}%`);
+    addManual(p.new);
+    const fe = FECHAS.findIndex(x => x.release_id === p.new.release_id);
+    if (!sel && fe >= 0) { stopPlay(); cur = fe; }
+    render();
+    const id = p.new.tanque_osm_id; map.setFeatureState({ source: 'tk', id }, { sel: true }); setTimeout(() => sel !== id && map.setFeatureState({ source: 'tk', id }, { sel: false }), 4000);
+    toast(`📡 Nueva medición en vivo: tanque ${p.new.tanque_osm_id} → ${Math.round(p.new.f * 100)}%`);
   }).subscribe();
 }
 
