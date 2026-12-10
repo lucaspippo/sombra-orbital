@@ -4,7 +4,7 @@ const D_MIN = 20;           // diámetro mínimo para dibujarlo como tanque gran
 const TECHO = { flotante: 'Techo flotante abierto · se mide por sombra', domo: 'Domo geodésico · el nivel no se ve desde arriba', fijo: 'Techo fijo · el nivel no se ve desde arriba', chico: 'Tanque chico' };
 const BBL = 6.2898;         // barriles por m³
 const CENTER = [-57.9202, -34.8852];
-const VOTE = 'https://supabase.com/builderday/city/rosario';
+const VOTE = 'https://supabase.com/builderday/city/rosario/p/sombra-orbital';
 const WB = id => `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`;
 
 let EXT = null, TANKS = [], FECHAS = [], AUTO = {}, MANUAL = {}; // MANUAL[rel][osm] = [f,...]
