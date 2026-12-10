@@ -1,0 +1,98 @@
+[
+ {
+  "release_id": 10,
+  "release": "2014-02-20",
+  "captura": "2008-11-20",
+  "sensor": "Ikonos",
+  "res_m": 1.0,
+  "proveedor": "GeoEye"
+ },
+ {
+  "release_id": 21750,
+  "release": "2016-11-16",
+  "captura": "2010-12-19",
+  "sensor": "WV02",
+  "res_m": 0.5,
+  "proveedor": "DigitalGlobe"
+ },
+ {
+  "release_id": 31026,
+  "release": "2017-02-27",
+  "captura": null,
+  "sensor": null,
+  "res_m": null,
+  "proveedor": null
+ },
+ {
+  "release_id": 13067,
+  "release": "2018-02-23",
+  "captura": "2017-01-27",
+  "sensor": "GE01",
+  "res_m": 0.46,
+  "proveedor": "DigitalGlobe"
+ },
+ {
+  "release_id": 4756,
+  "release": "2019-12-12",
+  "captura": "2017-12-06",
+  "sensor": "WV03_VNIR",
+  "res_m": 0.31,
+  "proveedor": "DigitalGlobe"
+ },
+ {
+  "release_id": 19187,
+  "release": "2020-09-23",
+  "captura": "2020-03-05",
+  "sensor": "GE01",
+  "res_m": 0.46,
+  "proveedor": "Maxar"
+ },
+ {
+  "release_id": 10321,
+  "release": "2022-03-16",
+  "captura": "2021-02-05",
+  "sensor": "WV03",
+  "res_m": 0.31,
+  "proveedor": "Maxar"
+ },
+ {
+  "release_id": 7110,
+  "release": "2022-11-02",
+  "captura": "2022-02-13",
+  "sensor": "WV02",
+  "res_m": 0.5,
+  "proveedor": "Maxar"
+ },
+ {
+  "release_id": 25982,
+  "release": "2023-06-13",
+  "captura": "2023-02-21",
+  "sensor": "WV03",
+  "res_m": 0.31,
+  "proveedor": "Maxar"
+ },
+ {
+  "release_id": 16453,
+  "release": "2024-12-12",
+  "captura": "2024-01-22",
+  "sensor": "WV03",
+  "res_m": 0.31,
+  "proveedor": "Maxar"
+ },
+ {
+  "release_id": 49999,
+  "release": "2025-07-31",
+  "captura": "2025-02-08",
+  "sensor": "WV02",
+  "res_m": 0.5,
+  "proveedor": "Maxar"
+ },
+ {
+  "release_id": 49059,
+  "release": "2026-04-30",
+  "captura": "2026-01-01",
+  "sensor": "LG06",
+  "res_m": 0.34,
+  "proveedor": "Vantor"
+ }
+]

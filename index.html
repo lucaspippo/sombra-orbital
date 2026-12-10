@@ -8,25 +8,76 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='%23e9e4d8'/%3E%3Cpath d='M32 6a26 26 0 0 1 0 52a18 26 0 0 0 0-52z' fill='%23161a22'/%3E%3C/svg%3E">
 <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
 <style>
-html,body{margin:0;height:100%;background:#05070d;color:#eef1f8;font-family:system-ui,sans-serif;overflow:hidden}
+:root{--bg:#05070d;--panel:rgba(8,11,20,.78);--line:rgba(255,255,255,.12);--ink:#eef1f8;--mut:#9aa5bd;--oil:#ffb547;--hot:#ff5a45;--ok:#5ee0a0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 #map{position:fixed;inset:0}
-.t{position:fixed;left:24px;top:22px;z-index:2;max-width:520px}
-.t h1{margin:0;font-size:clamp(30px,4vw,52px);line-height:1;letter-spacing:-1px}
-.t p{color:#b9c2d6;font-size:16px;line-height:1.45}
-.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a45;margin-right:8px;animation:b 1.4s infinite}
+.glass{background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px}
+.t{position:fixed;left:20px;top:18px;z-index:3;max-width:460px;pointer-events:none}
+.t h1{margin:0;font-size:clamp(28px,3.6vw,48px);line-height:1;letter-spacing:-1px;text-shadow:0 2px 20px #000}
+.t p{color:#c9d1e3;font-size:15px;line-height:1.45;margin:8px 0 0;text-shadow:0 1px 10px #000}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hot);margin-right:8px;animation:b 1.4s infinite}
 @keyframes b{50%{opacity:.2}}
+#kpi{position:fixed;right:20px;top:18px;z-index:3;padding:16px 20px;min-width:280px;text-align:right}
+#kpi .lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+#kpi .big{font-size:clamp(40px,5vw,68px);font-weight:800;line-height:1;color:var(--oil);font-variant-numeric:tabular-nums;letter-spacing:-2px;margin:6px 0 2px}
+#kpi .big small{font-size:.38em;font-weight:600;letter-spacing:0;color:var(--ink)}
+#kpi .sub{font-size:13px;color:var(--mut)}
+#kpi .date{font-size:20px;font-weight:700;margin-top:6px}
+#kpi .delta{font-size:14px;font-weight:700;margin-top:2px}
+#tl{position:fixed;left:20px;right:20px;bottom:18px;z-index:3;padding:12px 16px 10px}
+#tl .row{display:flex;align-items:center;gap:12px}
+#play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#141a2a;color:var(--ink);font-size:16px;cursor:pointer}
+#chart{flex:1;height:120px;display:block}
+#tl .note{font-size:11.5px;color:var(--mut);margin-top:4px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.pill.m{background:rgba(94,224,160,.15);color:var(--ok)}
+.pill.e{background:rgba(255,181,71,.15);color:var(--oil)}
+#side{position:fixed;right:20px;top:200px;z-index:4;width:320px;padding:16px;display:none;max-height:calc(100vh - 380px);overflow:auto}
+#side h3{margin:0 0 4px;font-size:18px}
+#side .x{float:right;background:none;border:0;color:var(--mut);font-size:20px;cursor:pointer}
+.gauge{display:flex;gap:14px;align-items:center;margin:10px 0}
+.tank{width:74px;height:90px;border:2px solid #cfd6e6;border-top:0;border-radius:0 0 6px 6px;position:relative;overflow:hidden;background:#0c1220}
+.tank .oil{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ffcd7a,#c77a12);transition:height .6s}
+.tank .roof{position:absolute;left:-2px;right:-2px;height:5px;background:#e9edf5;transition:bottom .6s}
+.gauge .pct{font-size:34px;font-weight:800;color:var(--oil)}
+label{display:block;font-size:12.5px;color:#c9d1e3;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--oil)}
+.btn{display:block;width:100%;margin-top:12px;padding:11px;border-radius:12px;border:0;background:var(--oil);color:#1a1205;font-weight:800;font-size:15px;cursor:pointer}
+.btn.sec{background:#1b2336;color:var(--ink);border:1px solid var(--line)}
+.f{font-size:12px;color:var(--mut);line-height:1.45}
+code{font-size:12px;color:#ffd89a}
+#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:9;padding:10px 16px;display:none;font-weight:700}
+.maplibregl-ctrl-attrib{font-size:10px}
+@media (max-width:720px){
+ .t{left:12px;top:10px;right:12px}.t p{font-size:13px}
+ #kpi{left:12px;right:12px;top:auto;bottom:178px;min-width:0;padding:10px 14px;text-align:left}
+ #kpi .big{font-size:40px}
+ #tl{left:8px;right:8px;bottom:8px;padding:8px 10px}
+ #chart{height:96px}
+ #side{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:70vh}
+}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div class="t"><h1>Sombra Orbital</h1><p><span class="live"></span>El petróleo de una sola empresa, medido por la sombra de sus tanques desde el espacio. En construcción en vivo · Supabase Builder Day Rosario.</p></div>
+<div class="t"><h1>Sombra Orbital</h1><p><span class="live"></span>Cuánto crudo guarda <b>YPF en su refinería de La Plata</b>, medido por la sombra de los techos flotantes de sus tanques, foto satelital por foto satelital.</p></div>
+<div id="kpi" class="glass">
+ <div class="lab">Crudo en tanques · estimado</div>
+ <div class="big"><span id="bbl">—</span> <small>M bbl</small></div>
+ <div class="sub" id="kpisub">cargando tanques…</div>
+ <div class="date" id="kdate">—</div>
+ <div class="delta" id="kdelta"></div>
+</div>
+<div id="side" class="glass"></div>
+<div id="tl" class="glass">
+ <div class="row"><button id="play" title="Reproducir">❚❚</button><svg id="chart"></svg></div>
+ <div class="note"><span>Cada punto = una foto real (Esri Wayback · Maxar/GeoEye). Tocá un punto para ver esa fecha; tocá un tanque para medirlo.</span><span><span class="pill m">medido</span> <span class="pill e">estimado</span></span></div>
+</div>
+<div id="toast" class="glass"></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-<script>
-const map=new maplibregl.Map({container:'map',style:{version:8,projection:{type:'globe'},
- sources:{s:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19}},
- layers:[{id:'bg',type:'background',paint:{'background-color':'#05070d'}},{id:'s',type:'raster',source:'s'}],
- sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]}},center:[-60,-30],zoom:1.5,attributionControl:{compact:true}});
-map.on('load',()=>setTimeout(()=>map.flyTo({center:[-57.905,-34.885],zoom:16.2,pitch:45,bearing:-20,duration:9000}),600));
-</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
