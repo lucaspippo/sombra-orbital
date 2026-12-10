@@ -46,7 +46,7 @@ function tankGeo() {
   return {
     type: 'FeatureCollection', features: TANKS.map(t => {
       const x = t.big ? fillOf(t.id, rel) : null, pr = t.big && cur > 0 ? fillOf(t.id, FECHAS[cur - 1].release_id) : null, dd = x && pr ? x.f - pr.f : 0;
-      return { type: 'Feature', id: t.id, properties: { id: t.id, d: t.d, big: t.big ? 1 : 0, fixed: t.techo === 'domo' || t.techo === 'fijo' ? 1 : 0, f: x ? x.f : -1, src: x ? x.src : '', lab: x ? Math.round(x.f * 100) + '%' + (dd > 0.005 ? ' ▲' : dd < -0.005 ? ' ▼' : '') : '', dir: dd > 0.005 ? 1 : dd < -0.005 ? -1 : 0 }, geometry: { type: 'Polygon', coordinates: circle(t.lon, t.lat, t.d / 2) } };
+      return { type: 'Feature', id: t.id, properties: { id: t.id, d: t.d, big: t.big ? 1 : 0, fixed: t.techo === 'domo' || t.techo === 'fijo' ? 1 : 0, f: x ? x.f : -1, src: x ? x.src : '', lab: x ? Math.round(x.f * 100) + '%' : '', pc: x ? Math.round(x.f * 100) + '%' : '', ar: dd > 0.005 ? '▲ ' + Math.round(dd * 100) + ' pp' : dd < -0.005 ? '▼ ' + Math.round(-dd * 100) + ' pp' : '· 0 pp', dir: dd > 0.005 ? 1 : dd < -0.005 ? -1 : 0 }, geometry: { type: 'Polygon', coordinates: circle(t.lon, t.lat, t.d / 2) } };
     })
   };
 }
@@ -109,11 +109,12 @@ async function boot() {
   map.addSource('tkd', { type: 'geojson', data: discGeo() });
   map.addLayer({ id: 'tk-fill', type: 'fill', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'fill-color': FILLCOL, 'fill-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 0.18] } });
   map.addLayer({ id: 'tk-fix', type: 'fill', source: 'tk', filter: ['==', ['get', 'fixed'], 1], paint: { 'fill-color': '#9aa5bd', 'fill-opacity': 0.12 } });
-  map.addLayer({ id: 'tk-line', type: 'line', source: 'tk', paint: { 'line-color': ['case', ['==', ['get', 'big'], 1], FILLCOL, ['==', ['get', 'fixed'], 1], 'rgba(170,195,255,.85)', 'rgba(255,255,255,.3)'], 'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 1.5, ['==', ['get', 'big'], 1], 2.6, ['==', ['get', 'fixed'], 1], 1.4, 0.8] } });
-  map.addLayer({ id: 'tk-glow', type: 'line', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'line-color': FILLCOL, 'line-width': 8, 'line-blur': 6, 'line-opacity': 0.6 } }, 'tk-line');
+  map.addLayer({ id: 'tk-line', type: 'line', source: 'tk', paint: { 'line-color': ['case', ['==', ['get', 'big'], 1], '#5cc8db', ['==', ['get', 'fixed'], 1], 'rgba(170,195,255,.5)', 'rgba(255,255,255,.25)'], 'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 4.5, ['==', ['get', 'big'], 1], 1.8, ['==', ['get', 'fixed'], 1], 1, 0.6] } });
+  map.addLayer({ id: 'tk-glow', type: 'line', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'line-color': '#7d9bff', 'line-width': 8, 'line-blur': 7, 'line-opacity': 0.55 } }, 'tk-line');
   (function pulse(t) { if (map.getLayer('tk-glow')) map.setPaintProperty('tk-glow', 'line-width', 6 + 6 * (0.5 + 0.5 * Math.sin(t / 380))); requestAnimationFrame(pulse); })(0);
-  map.addLayer({ id: 'tk-disc', type: 'fill', source: 'tkd', paint: { 'fill-color': FILLCOL, 'fill-opacity': 0.85 } }, 'tk-line');
-  map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 14.5, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['get', 'lab'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-allow-overlap': true, 'text-offset': [0, -1.9] }, paint: { 'text-color': '#fff', 'text-halo-color': ['match', ['get', 'dir'], 1, '#2f7d5b', -1, '#d2372b', '#1b2232'], 'text-halo-width': 3, 'text-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 1] } });
+  map.addLayer({ id: 'tk-disc', type: 'fill', source: 'tkd', paint: { 'fill-color': FILLCOL, 'fill-opacity': 0.35 } }, 'tk-line');
+  { const cv = document.createElement('canvas'); cv.width = cv.height = 40; const c = cv.getContext('2d'); c.fillStyle = 'rgba(8,12,20,.92)'; c.strokeStyle = '#5cc8db'; c.lineWidth = 2; c.beginPath(); c.roundRect(2, 2, 36, 36, 7); c.fill(); c.stroke(); map.addImage('chip', c.getImageData(0, 0, 40, 40), { pixelRatio: 2, stretchX: [[10, 30]], stretchY: [[10, 30]], content: [8, 6, 32, 34] }); }
+  map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 14.8, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['format', ['get', 'pc'], { 'text-color': '#ffffff' }, '\n', {}, ['get', 'ar'], { 'text-color': ['match', ['get', 'dir'], 1, '#5fd39f', -1, '#ff7a6e', '#97a1b3'], 'font-scale': 0.8 }], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10, 18, 14], 'text-line-height': 1.1, 'icon-image': 'chip', 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 5, 3, 5], 'text-anchor': 'bottom-left', 'icon-anchor': 'bottom-left', 'text-offset': ['interpolate', ['linear'], ['zoom'], 15, ['literal', [0.5, -0.4]], 17, ['literal', [1.6, -1.4]], 19, ['literal', [5, -4.5]]], 'icon-offset': [0, 0], 'text-allow-overlap': false, 'icon-allow-overlap': false, 'symbol-sort-key': ['-', 0, ['get', 'd']] }, paint: { 'text-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 1], 'icon-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 1] } });
   map.on('click', 'tk-fill', e => openTank(e.features[0].properties.id));
   map.on('click', 'tk-fix', e => { const t = TANKS.find(x => x.id === e.features[0].properties.id); toast(`${TECHO[t.techo]} · Ø ${fmt(t.d, 0)} m`); });
   map.on('mouseenter', 'tk-fill', () => map.getCanvas().style.cursor = 'pointer');
@@ -233,15 +234,15 @@ function drawSun(t, o, i) {
     { type: 'Feature', properties: { k: 'sun' }, geometry: { type: 'LineString', coordinates: [offs(t.lon, t.lat, r + 14, s.az), offs(t.lon, t.lat, r + o + 6, sh)] } },
     { type: 'Feature', properties: { k: 'out' }, geometry: { type: 'LineString', coordinates: [far, offs(far[0], far[1], o, sh)] } },
     { type: 'Feature', properties: { k: 'in' }, geometry: { type: 'LineString', coordinates: [near, offs(near[0], near[1], i, sh)] } },
-    { type: 'Feature', properties: { k: 'lab', t: 'W_out ' + o + ' m' }, geometry: { type: 'Point', coordinates: offs(far[0], far[1], o / 2, sh) } },
-    { type: 'Feature', properties: { k: 'lab', t: 'W_in ' + i + ' m' }, geometry: { type: 'Point', coordinates: offs(near[0], near[1], i / 2, sh) } },
+    { type: 'Feature', properties: { k: 'lab', t: 'W out ' + o + ' m' }, geometry: { type: 'Point', coordinates: offs(far[0], far[1], o / 2, sh) } },
+    { type: 'Feature', properties: { k: 'lab', t: 'W in ' + i + ' m' }, geometry: { type: 'Point', coordinates: offs(near[0], near[1], i / 2, sh) } },
     { type: 'Feature', properties: { k: 'lab', t: '☀ sol' }, geometry: { type: 'Point', coordinates: offs(t.lon, t.lat, r + 14, s.az) } }
   ];
   const fc = { type: 'FeatureCollection', features: feats };
   if (map.getSource('sun')) map.getSource('sun').setData(fc);
   else {
     map.addSource('sun', { type: 'geojson', data: fc });
-    map.addLayer({ id: 'sun-l', type: 'line', source: 'sun', filter: ['==', ['get', 'k'], 'sun'], paint: { 'line-color': '#ffd166', 'line-width': 1.5, 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'sun-l', type: 'line', source: 'sun', filter: ['==', ['get', 'k'], 'sun'], paint: { 'line-color': '#ffd166', 'line-width': 2.2, 'line-dasharray': [3, 2] } });
     map.addLayer({ id: 'sun-w', type: 'line', source: 'sun', filter: ['in', ['get', 'k'], ['literal', ['in', 'out']]], paint: { 'line-color': ['match', ['get', 'k'], 'out', '#f3a654', '#7d9cf5'], 'line-width': 5, 'line-opacity': .95 } });
     map.addLayer({ id: 'sun-t', type: 'symbol', source: 'sun', filter: ['==', ['get', 'k'], 'lab'], layout: { 'text-field': ['get', 't'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-offset': [0, -1.1], 'text-allow-overlap': true }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 2 } });
   }
