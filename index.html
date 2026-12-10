@@ -47,11 +47,12 @@ input[type=range]{width:100%;accent-color:var(--oil)}
 .btn.sec{background:#1b2336;color:var(--ink);border:1px solid var(--line)}
 .f{font-size:12px;color:var(--mut);line-height:1.45}
 code{font-size:12px;color:#ffd89a}
-#qr{position:fixed;left:20px;top:150px;z-index:3;padding:12px;display:flex;gap:12px;align-items:center;width:300px}#qr b{font-size:16px}#qrimg{flex:none;background:#fff;padding:6px;border-radius:10px;line-height:0}#qrimg img{width:96px;height:96px}
+#qr{position:fixed;left:20px;top:150px;z-index:3;padding:12px;display:flex;gap:12px;align-items:center;width:300px}#qr b{font-size:16px}#why{position:fixed;left:20px;top:290px;z-index:3;padding:12px 14px;width:300px}@media (max-height:760px){#why{display:none}}
+#qrimg{flex:none;background:#fff;padding:6px;border-radius:10px;line-height:0}#qrimg img{width:96px;height:96px}
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:9;padding:10px 16px;display:none;font-weight:700}
 .maplibregl-ctrl-attrib{font-size:10px}
 @media (max-width:720px){
- #qr{display:none}
+ #qr,#why{display:none}
  body.open #kpi,body.open #tl,body.open .t{display:none}
  .t{left:12px;top:10px;right:12px}.t p{font-size:13px}
  #kpi{left:12px;right:12px;top:auto;bottom:178px;min-width:0;padding:10px 14px;text-align:left}
@@ -79,6 +80,7 @@ code{font-size:12px;color:#ffd89a}
 </div>
 <div id="toast" class="glass"></div>
 <div id="qr" class="glass"><div id="qrimg"></div><div><b>Medí vos</b><br><span class="f">Escaneá, te toca un tanque y una fecha. Tu medición se suma acá en vivo.</span></div></div>
+<div id="why" class="glass"><b>Cómo se lee</b><div class="f" style="margin-top:6px">Techo flotante: flota sobre el crudo. Sombra sobre el techo ÷ sombra afuera = cuánto le falta para estar lleno.<br><code>f = 1 − W<sub>in</sub>/W<sub>out</sub></code> · <code>V = π(D/2)²·f·H</code><br><br><b style="color:#eef1f8">Lectura de negocio (inferencia):</b> si el crudo almacenado sube o baja entre fotos, cambia el inventario de la empresa antes de que lo publique su balance. Así lo usan los fondos con datos satelitales. Demostración técnica, no es dato oficial de YPF ni consejo de inversión.</div></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
