@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sombra Orbital: Oil From Orbit · el petróleo de una empresa, medido desde el espacio</title>
 <meta name="description" content="Reading a refinery’s oil stock from the shadows of its tanks, seen from space.">
+<meta property="og:title" content="Sombra Orbital: Oil From Orbit">
+<meta property="og:description" content="Reading a refinery’s oil stock from the shadows of its tanks, seen from space.">
+<meta property="og:image" content="https://lucaspippo.github.io/sombra-orbital/img/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="670">
+<meta property="og:url" content="https://lucaspippo.github.io/sombra-orbital/"><meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucaspippo.github.io/sombra-orbital/img/og.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='%23e9e4d8'/%3E%3Cpath d='M32 6a26 26 0 0 1 0 52a18 26 0 0 0 0-52z' fill='%23161a22'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600;700&family=Schibsted+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -80,6 +86,18 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .btn.sec{background:#1b2232;color:var(--ink);border:1px solid var(--line)}
 .thanks{margin-top:12px;padding:12px;border-radius:12px;background:rgba(47,125,91,.2);border:1px solid rgba(47,125,91,.55)}
 .thanks b{font-family:var(--fh);font-size:17px;color:var(--up-l)}
+#intro{position:fixed;inset:0;z-index:20;background:#05070c;cursor:pointer;transition:opacity .7s}
+#intro.out{opacity:0;pointer-events:none}
+#intro .sl{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .8s}
+#intro .sl.on{opacity:1}
+#intro .sl::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,12,.15) 40%,rgba(5,7,12,.92))}
+#intro .tx{position:absolute;left:5vw;right:5vw;bottom:9vh;z-index:2}
+#intro h1{font-family:var(--fh);font-weight:900;font-size:clamp(34px,6vw,84px);margin:0;line-height:.95;letter-spacing:-.02em}
+#intro h1 em{font-style:normal;color:var(--gold-l)}
+#intro p{font-size:clamp(15px,1.6vw,22px);color:#dfe5ef;max-width:780px;margin:12px 0 18px}
+#intro .go{display:inline-block;padding:13px 22px;border-radius:14px;background:var(--gold);color:#1b0f02;font-family:var(--fh);font-weight:800;font-size:17px;border:0;cursor:pointer}
+#intro .ai{position:absolute;right:14px;top:12px;z-index:3;font-family:var(--fm);font-size:11px;color:#c3cad6;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:6px}
+#intro .dots{position:absolute;left:5vw;top:4vh;z-index:3;display:flex;gap:6px}#intro .dots i{width:26px;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}#intro .dots i.on{background:var(--gold-l)}
 #toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:9;padding:10px 16px;display:none;font-weight:600;max-width:90vw}
 .maplibregl-ctrl-attrib{font-size:10px}
 @media (max-height:860px){#how{display:none}}
@@ -96,6 +114,17 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 </head>
 <body>
 <div id="map"></div>
+<div id="intro">
+ <div class="sl on" style="background-image:url(img/intro-refineria.webp)"></div>
+ <div class="sl" style="background-image:url(img/intro-tanque.webp)"></div>
+ <span class="ai">Ilustración generada con IA · los datos del mapa son reales</span>
+ <div class="dots"><i class="on"></i><i></i></div>
+ <div class="tx">
+  <h1 id="itl"><em>Oil From Orbit</em></h1>
+  <p id="itp">Cuánto crudo guarda YPF en su refinería de La Plata, medido desde el espacio por la sombra de sus tanques.</p>
+  <button class="go" id="igo">Ver los datos reales →</button>
+ </div>
+</div>
 <header id="hd">
  <span class="sig"><span class="live"></span>Earnings signal · YPF (NYSE: YPF) · señal estimada</span>
  <h1><em>Oil From Orbit</em></h1>
@@ -115,7 +144,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
  </div>
  <div class="sec" style="padding-bottom:8px"><div class="eyebrow">Tanques · por cambio vs. foto anterior</div></div>
  <div id="list"></div>
- <div class="disc">Señal estimada a partir de imágenes satelitales y supuestos explícitos (pared de 16 m). No es dato oficial de YPF ni consejo de inversión.</div>
+ <div class="disc">Señal estimada a partir de imágenes satelitales y supuestos explícitos (pared de 16 m). No es dato oficial de YPF ni consejo de inversión. Brent: FRED (DCOILBRENTEU). Refinación: Secretaría de Energía, datos.energia.gob.ar.</div>
 </aside>
 
 <div id="cards">
@@ -140,13 +169,29 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div id="side" class="card"></div>
 <div id="tl" class="glass">
  <div class="r"><button id="play" title="Reproducir">❚❚</button><svg id="chart"></svg></div>
- <div class="note"><span>Cada punto = una foto real (Esri Wayback · Maxar/GeoEye/Vantor). Tocá un punto para ver esa fecha; tocá un tanque para medirlo.</span><span><span class="pill m">medido a mano</span> <span class="pill e">proxy automático</span></span></div>
+ <div class="note"><span>Cada punto = una foto real (Esri Wayback · Maxar/GeoEye/Vantor). Tocá un punto para ver esa fecha; tocá un tanque para medirlo.</span><span><span class="pill" style="color:#f3a654">— refinación real (Sec. Energía)</span> <span class="pill m">medido a mano</span> <span class="pill e">proxy automático</span></span></div>
 </div>
 <div id="toast" class="glass"></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=190027"></script>
-<script src="app.js?v=190027"></script>
+<script>
+(function () {
+  const el = document.getElementById('intro');
+  if (new URLSearchParams(location.search).has('medir')) { el.remove(); return; }
+  const S = el.querySelectorAll('.sl'), D = el.querySelectorAll('.dots i');
+  const T = [['<em>Oil From Orbit</em>', 'Cuánto crudo guarda YPF en su refinería de La Plata, medido desde el espacio por la sombra de sus tanques.'],
+             ['La medialuna <em>dice el nivel</em>', 'El techo flota sobre el crudo. Sombra sobre el techo ÷ sombra afuera = cuánto le falta: llenado = 1 − W<sub>in</sub>/W<sub>out</sub>.']];
+  let k = 0;
+  const show = i => { k = i; S.forEach((s, j) => s.classList.toggle('on', j === i)); D.forEach((s, j) => s.classList.toggle('on', j <= i)); document.getElementById('itl').innerHTML = T[i][0]; document.getElementById('itp').innerHTML = T[i][1]; };
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 800); clearTimeout(t1); clearTimeout(t2); };
+  const t1 = setTimeout(() => show(1), 2600), t2 = setTimeout(close, 5600);
+  el.onclick = e => { if (e.target.id === 'igo' || k === 1) close(); else { clearTimeout(t1); show(1); } };
+  let y0 = null; el.addEventListener('touchstart', e => y0 = e.touches[0].clientX, { passive: true });
+  el.addEventListener('touchend', e => { if (y0 != null && Math.abs(e.changedTouches[0].clientX - y0) > 40) close(); }, { passive: true });
+})();
+</script>
+<script src="config.js?v=190330"></script>
+<script src="app.js?v=190330"></script>
 </body>
 </html>

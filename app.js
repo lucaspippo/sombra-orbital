@@ -7,7 +7,7 @@ const CENTER = [-57.9202, -34.8852];
 const VOTE = 'https://supabase.com/builderday/city/rosario';
 const WB = id => `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`;
 
-let TANKS = [], FECHAS = [], AUTO = {}, MANUAL = {}; // MANUAL[rel][osm] = [f,...]
+let EXT = null, TANKS = [], FECHAS = [], AUTO = {}, MANUAL = {}; // MANUAL[rel][osm] = [f,...]
 let cur = 0, playing = true, timer = null, sel = null, sb = null;
 const $ = s => document.querySelector(s);
 const fmt = (n, d = 1) => n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -45,8 +45,8 @@ function tankGeo() {
   const rel = FECHAS[cur]?.release_id;
   return {
     type: 'FeatureCollection', features: TANKS.map(t => {
-      const x = t.big ? fillOf(t.id, rel) : null;
-      return { type: 'Feature', id: t.id, properties: { id: t.id, d: t.d, big: t.big ? 1 : 0, fixed: t.techo === 'domo' || t.techo === 'fijo' ? 1 : 0, f: x ? x.f : -1, src: x ? x.src : '', lab: x ? Math.round(x.f * 100) + '%' : '' }, geometry: { type: 'Polygon', coordinates: circle(t.lon, t.lat, t.d / 2) } };
+      const x = t.big ? fillOf(t.id, rel) : null, pr = t.big && cur > 0 ? fillOf(t.id, FECHAS[cur - 1].release_id) : null, dd = x && pr ? x.f - pr.f : 0;
+      return { type: 'Feature', id: t.id, properties: { id: t.id, d: t.d, big: t.big ? 1 : 0, fixed: t.techo === 'domo' || t.techo === 'fijo' ? 1 : 0, f: x ? x.f : -1, src: x ? x.src : '', lab: x ? Math.round(x.f * 100) + '%' + (dd > 0.005 ? ' ▲' : dd < -0.005 ? ' ▼' : '') : '', dir: dd > 0.005 ? 1 : dd < -0.005 ? -1 : 0 }, geometry: { type: 'Polygon', coordinates: circle(t.lon, t.lat, t.d / 2) } };
     })
   };
 }
@@ -103,6 +103,7 @@ async function boot() {
   TANKS.forEach(t => t.name ??= 'OSM ' + t.id);
   FECHAS = f.filter(x => x.captura).sort((a, b) => a.captura.localeCompare(b.captura));
   AUTO = a; cur = FECHAS.length - 1;
+  fetch('data/externos.json?v=1905').then(r => r.json()).then(j => { EXT = j; render(); }).catch(() => {});
   map.addSource('tk', { type: 'geojson', data: tankGeo() });
   map.addSource('tkd', { type: 'geojson', data: discGeo() });
   map.addLayer({ id: 'tk-fill', type: 'fill', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'fill-color': FILLCOL, 'fill-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 0.18] } });
@@ -111,7 +112,7 @@ async function boot() {
   map.addLayer({ id: 'tk-glow', type: 'line', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'line-color': FILLCOL, 'line-width': 8, 'line-blur': 6, 'line-opacity': 0.6 } }, 'tk-line');
   (function pulse(t) { if (map.getLayer('tk-glow')) map.setPaintProperty('tk-glow', 'line-width', 6 + 6 * (0.5 + 0.5 * Math.sin(t / 380))); requestAnimationFrame(pulse); })(0);
   map.addLayer({ id: 'tk-disc', type: 'fill', source: 'tkd', paint: { 'fill-color': FILLCOL, 'fill-opacity': 0.85 } }, 'tk-line');
-  map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 15.6, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['get', 'lab'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-allow-overlap': false }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.6, 'text-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 1] } });
+  map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 14.5, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['get', 'lab'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-allow-overlap': true, 'text-offset': [0, -1.9] }, paint: { 'text-color': '#fff', 'text-halo-color': ['match', ['get', 'dir'], 1, '#2f7d5b', -1, '#d2372b', '#1b2232'], 'text-halo-width': 3, 'text-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 1] } });
   map.on('click', 'tk-fill', e => openTank(e.features[0].properties.id));
   map.on('click', 'tk-fix', e => { const t = TANKS.find(x => x.id === e.features[0].properties.id); toast(`${TECHO[t.techo]} · Ø ${fmt(t.d, 0)} m`); });
   map.on('mouseenter', 'tk-fill', () => map.getCanvas().style.cursor = 'pointer');
@@ -152,6 +153,12 @@ function drawChart() {
   for (let k = 0; k <= 2; k++) { const v = vmax * k / 2; h += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${pad.l - 6}" y="${Y(v) + 4}" fill="#97a1b3" font-family="DM Mono" font-size="10.5" text-anchor="end">${fmt(v, 1)}M</text>`; }
   for (let y = 2008; y <= 2026; y += 2) { const tx = X(new Date(y + '-01-01').getTime()); if (tx >= pad.l) h += `<text x="${tx}" y="${Hh - 4}" fill="#9aa5bd" font-size="10.5" text-anchor="middle">${y}</text>`; }
   h += `<path d="M${pts[0][0]},${Y(0)} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${Y(0)} Z" fill="url(#ga)"/>`;
+  if (EXT) {
+    const rr = EXT.refino_laplata_m3.map(r => ({ t: new Date(r.mes + '-15').getTime(), v: r.m3 })).filter(r => r.t >= t0 - 2e9 && r.t <= t1 + 2e9);
+    const mn = Math.min(...rr.map(r => r.v)), mx = Math.max(...rr.map(r => r.v)), Y2 = v => pad.t + (Hh - pad.t - pad.b) * (0.95 - 0.75 * (v - mn) / (mx - mn));
+    h += `<polyline points="${rr.map(r => X(r.t).toFixed(1) + ',' + Y2(r.v).toFixed(1)).join(' ')}" fill="none" stroke="#f3a654" stroke-opacity=".75" stroke-width="1.3"/>`;
+    h += `<text x="${W - pad.r}" y="${pad.t + 9}" fill="#f3a654" font-family="DM Mono" font-size="10" text-anchor="end">— crudo procesado en YPF La Plata, m³/mes (Sec. de Energía) · ${fmt(mn / 1e6, 2)}–${fmt(mx / 1e6, 2)} M m³</text>`;
+  }
   h += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#6fd0e4" stroke-width="2.4" stroke-linejoin="round"/>`;
   S.forEach((s, i) => {
     const m = s.nM > 0, on = i === cur;
@@ -167,7 +174,7 @@ function render() {
   const x = FECHAS[cur]; if (!x) return;
   const T = totals(x.release_id);
   countTo(T.total / 1e6);
-  $('#kdate').textContent = new Date(x.captura + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) + ` · ${x.sensor} ${x.res_m} m`;
+  $('#kdate').textContent = new Date(x.captura + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) + ` · ${x.sensor} ${x.res_m} m` + (EXT?.brent_foto?.[x.captura] ? ` · Brent US$ ${fmt(EXT.brent_foto[x.captura].usd, 2)}` : '');
   $('#kpisub').innerHTML = `${TANKS.filter(t => t.big).length} techos flotantes de ${TANKS.length} tanques · <span class="pill m">${T.nM} medidos a mano</span> <span class="pill e">${T.nA} proxy automático</span>`;
   drawList();
   if (cur > 0) {
@@ -206,6 +213,41 @@ function stopPlay() { playing = false; $('#play').textContent = '▶'; clearInte
 $('#play').onclick = () => playing ? stopPlay() : startPlay();
 addEventListener('resize', drawChart);
 
+// ---------- sol ----------
+// Hora de captura supuesta: 10:30 hora solar local (típica de los satélites ópticos de órbita heliosincrónica).
+function sunPos(dateStr, lat, lon) {
+  const d = new Date(dateStr + 'T00:00:00Z'), doy = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
+  const g = 2 * Math.PI / 365 * (doy - 1);
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const ha = (10.5 - 12) * 15 * Math.PI / 180, la = lat * Math.PI / 180;
+  const el = Math.asin(Math.sin(la) * Math.sin(decl) + Math.cos(la) * Math.cos(decl) * Math.cos(ha));
+  let az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(decl) * Math.cos(la)) + Math.PI; // desde el norte, horario
+  return { el: el * 180 / Math.PI, az: (az * 180 / Math.PI) % 360 };
+}
+function offs(lon, lat, m, azDeg) { const a = azDeg * Math.PI / 180; return [lon + m * Math.sin(a) / (111320 * Math.cos(lat * Math.PI / 180)), lat + m * Math.cos(a) / 110540]; }
+function drawSun(t, o, i) {
+  const F = FECHAS[cur], s = sunPos(F.captura, t.lat, t.lon), sh = (s.az + 180) % 360, r = t.d / 2;
+  const near = offs(t.lon, t.lat, r, s.az), far = offs(t.lon, t.lat, r, sh);
+  const feats = [
+    { type: 'Feature', properties: { k: 'sun' }, geometry: { type: 'LineString', coordinates: [offs(t.lon, t.lat, r + 14, s.az), offs(t.lon, t.lat, r + o + 6, sh)] } },
+    { type: 'Feature', properties: { k: 'out' }, geometry: { type: 'LineString', coordinates: [far, offs(far[0], far[1], o, sh)] } },
+    { type: 'Feature', properties: { k: 'in' }, geometry: { type: 'LineString', coordinates: [near, offs(near[0], near[1], i, sh)] } },
+    { type: 'Feature', properties: { k: 'lab', t: 'W_out ' + o + ' m' }, geometry: { type: 'Point', coordinates: offs(far[0], far[1], o / 2, sh) } },
+    { type: 'Feature', properties: { k: 'lab', t: 'W_in ' + i + ' m' }, geometry: { type: 'Point', coordinates: offs(near[0], near[1], i / 2, sh) } },
+    { type: 'Feature', properties: { k: 'lab', t: '☀ sol' }, geometry: { type: 'Point', coordinates: offs(t.lon, t.lat, r + 14, s.az) } }
+  ];
+  const fc = { type: 'FeatureCollection', features: feats };
+  if (map.getSource('sun')) map.getSource('sun').setData(fc);
+  else {
+    map.addSource('sun', { type: 'geojson', data: fc });
+    map.addLayer({ id: 'sun-l', type: 'line', source: 'sun', filter: ['==', ['get', 'k'], 'sun'], paint: { 'line-color': '#ffd166', 'line-width': 1.5, 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'sun-w', type: 'line', source: 'sun', filter: ['in', ['get', 'k'], ['literal', ['in', 'out']]], paint: { 'line-color': ['match', ['get', 'k'], 'out', '#f3a654', '#7d9cf5'], 'line-width': 5, 'line-opacity': .95 } });
+    map.addLayer({ id: 'sun-t', type: 'symbol', source: 'sun', filter: ['==', ['get', 'k'], 'lab'], layout: { 'text-field': ['get', 't'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-offset': [0, -1.1], 'text-allow-overlap': true }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 2 } });
+  }
+  return s;
+}
+function clearSun() { if (map.getSource('sun')) map.getSource('sun').setData({ type: 'FeatureCollection', features: [] }); }
+
 // ---------- panel de tanque / medición manual ----------
 function openTank(id, keep) {
   const t = TANKS.find(x => x.id === id); if (!t) return;
@@ -221,15 +263,19 @@ function openTank(id, keep) {
    <div class="gauge"><div class="tank"><div class="oil" id="g-oil"></div><div class="roof" id="g-roof"></div></div>
    <div><div class="pct" id="g-pct">—</div><div class="f" id="g-src"></div></div></div>
    <div class="f"><b style="color:#eef1f8">Medilo vos:</b> mirá la foto. Ajustá el ancho de la medialuna oscura <b>afuera</b> del tanque y el de la que cae <b>sobre el techo</b>.</div>
-   <label>Sombra afuera · W<sub>out</sub> = <b id="vo"></b> m</label><input type="range" id="wout" min="1" max="25" step="0.5" value="${prevOut || 8}">
+   <label>Sombra afuera · W<sub>out</sub> = <b id="vo"></b> m</label><input type="range" id="wout" min="1" max="25" step="0.5" value="${prevOut || Math.round(2 * H / Math.tan(sunPos(F.captura, t.lat, t.lon).el * Math.PI / 180)) / 2}">
    <label>Sombra sobre el techo · W<sub>in</sub> = <b id="vi"></b> m</label><input type="range" id="win" min="0" max="25" step="0.5" value="${prevIn || 3}">
    <div class="f" style="margin-top:8px">f = 1 − W<sub>in</sub>/W<sub>out</sub> = <b id="vf"></b> → <b id="vb"></b> bbl</div>
+   <div class="f" id="sunf" style="margin-top:6px"></div>
    <button class="btn" id="save">Guardar mi medición</button><button class="btn sec" id="otro">Otro tanque al azar</button>
    <div class="f" style="margin-top:8px">Se guarda en Supabase y aparece en vivo en la pantalla grande.</div>`;
   const upd = () => {
     const o = +$('#wout').value, i = Math.min(+$('#win').value, o), f = 1 - i / o;
     $('#vo').textContent = o; $('#vi').textContent = i; $('#vf').textContent = fmt(f * 100, 0) + '%';
-    $('#vb').textContent = fmt(cap(t.d) * f / 1000, 0) + ' mil'; return { o, i, f };
+    $('#vb').textContent = fmt(cap(t.d) * f / 1000, 0) + ' mil';
+    const s = drawSun(t, o, i);
+    $('#sunf').innerHTML = `☀ Sol el ${F.captura} (≈10:30 hora solar, supuesta): azimut ${fmt(s.az, 0)}°, elevación ${fmt(s.el, 0)}°. Con pared de ${H} m, W<sub>out</sub> esperado ≈ <b>${fmt(H / Math.tan(s.el * Math.PI / 180), 1)} m</b>. Línea punteada = dirección del sol; naranja = W<sub>out</sub>, violeta = W<sub>in</sub>.`;
+    return { o, i, f };
   };
   $('#wout').oninput = $('#win').oninput = upd; upd();
   const g = x ? x.f : null;
@@ -239,7 +285,7 @@ function openTank(id, keep) {
   $('#save').onclick = () => save(t, upd());
   $('#otro').onclick = () => { const fl = TANKS.filter(t => t.big); cur = Math.floor(Math.random() * FECHAS.length); render(); openTank(fl[Math.floor(Math.random() * fl.length)].id); };
 }
-function closeTank() { if (sel) map.setFeatureState({ source: 'tk', id: sel }, { sel: false }); sel = null; $('#side').style.display = 'none'; document.body.classList.remove('open'); }
+function closeTank() { clearSun(); if (sel) map.setFeatureState({ source: 'tk', id: sel }, { sel: false }); sel = null; $('#side').style.display = 'none'; document.body.classList.remove('open'); }
 
 // ---------- Supabase ----------
 let NMED = 0;
