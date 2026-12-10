@@ -128,7 +128,10 @@ async function boot() {
   const PAD = mob ? { top: 120, bottom: 300, left: 10, right: 10 } : { top: 170, bottom: innerHeight > 860 ? 290 : 170, left: 20, right: innerWidth < 1180 ? 350 : 400 };
   const cam = map.cameraForBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], { padding: PAD });
   const mid = [(Math.min(...lo) + Math.max(...lo)) / 2, (Math.min(...la) + Math.max(...la)) / 2];
-  map.flyTo({ center: mid, padding: PAD, zoom: Math.max(mob ? 14.8 : 15.4, Math.min(16.4, cam.zoom + 0.5)), pitch: 20, bearing: 0, duration: 2200 });
+  const Z = Math.max(mob ? 14.8 : 15.4, Math.min(16.4, cam.zoom + 0.5)), mpp = 156543.03 * Math.cos(mid[1] * Math.PI / 180) / 2 ** Z / 2;
+  const dx = (PAD.right - PAD.left) / 2 * mpp, dy = (PAD.bottom - PAD.top) / 2 * mpp;
+  const ctr = [mid[0] + dx / (111320 * Math.cos(mid[1] * Math.PI / 180)), mid[1] - dy / 110540];
+  map.flyTo({ center: ctr, zoom: Z, pitch: 0, bearing: 0, duration: 2200 });
   setTimeout(() => { cur = 0; render(); startPlay(); }, 2600);
   initSupabase();
 }
