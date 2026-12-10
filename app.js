@@ -4,6 +4,7 @@ const D_MIN = 20;           // diámetro mínimo para dibujarlo como tanque gran
 const TECHO = { flotante: 'Techo flotante abierto · se mide por sombra', domo: 'Domo geodésico · el nivel no se ve desde arriba', fijo: 'Techo fijo · el nivel no se ve desde arriba', chico: 'Tanque chico' };
 const BBL = 6.2898;         // barriles por m³
 const CENTER = [-57.9202, -34.8852];
+const VOTE = 'https://supabase.com/builderday/city/rosario';
 const WB = id => `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`;
 
 let TANKS = [], FECHAS = [], AUTO = {}, MANUAL = {}; // MANUAL[rel][osm] = [f,...]
@@ -50,6 +51,11 @@ function tankGeo() {
   };
 }
 
+function discGeo() {
+  const rel = FECHAS[cur]?.release_id;
+  return { type: 'FeatureCollection', features: TANKS.filter(t => t.big && t.id !== sel).map(t => { const x = fillOf(t.id, rel); return x ? { type: 'Feature', properties: { f: x.f }, geometry: { type: 'Polygon', coordinates: circle(t.lon, t.lat, t.d / 2 * Math.sqrt(Math.max(.02, x.f)) * 0.92) } } : null; }).filter(Boolean) };
+}
+
 // ---------- mapa ----------
 const map = new maplibregl.Map({
   container: 'map', attributionControl: { compact: true },
@@ -65,7 +71,7 @@ const map = new maplibregl.Map({
     ],
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] }
   },
-  center: [-60, -30], zoom: 1.5
+  center: CENTER, zoom: 12.6
 });
 let front = null;
 
@@ -83,31 +89,36 @@ function showImagery(relId) {
   if (old && map.getLayer(old)) setTimeout(() => { if (front !== old) { map.setPaintProperty(old, 'raster-opacity', 0); map.setLayoutProperty(old, 'visibility', 'none'); } }, 900);
 }
 
-const FILLCOL = ['interpolate', ['linear'], ['get', 'f'], -1, '#6b7590', 0, '#3b82f6', 0.35, '#22d3ee', 0.65, '#ffb547', 1, '#ff5a45'];
+const FILLCOL = ['interpolate', ['linear'], ['get', 'f'], -1, '#6b7590', 0, '#1f5663', 0.5, '#2b7a8c', 1, '#8fe3f2'];
 
 map.on('load', () => boot().catch(e => { console.error(e); $('#kpisub').textContent = 'Error: ' + e.message; }));
 async function boot() {
   const [g, f, a] = await Promise.all([
-    fetch('data/tanques.geojson?v=1848').then(r => r.json()),
-    fetch('data/fechas.json?v=1848').then(r => r.json()),
-    fetch('data/auto.json?v=1848').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    fetch('data/tanques.geojson?v=1900').then(r => r.json()),
+    fetch('data/fechas.json?v=1900').then(r => r.json()),
+    fetch('data/auto.json?v=1900').then(r => r.ok ? r.json() : {}).catch(() => ({}))
   ]);
   TANKS = g.features.map(x => ({ id: x.properties.osm_id, d: x.properties.d, lat: x.properties.lat, lon: x.properties.lon, big: x.properties.techo === 'flotante', techo: x.properties.techo }));
+  TANKS.filter(t => t.big).sort((a, b) => b.d - a.d).forEach((t, i) => t.name = 'Tanque ' + String(i + 1).padStart(2, '0'));
+  TANKS.forEach(t => t.name ??= 'OSM ' + t.id);
   FECHAS = f.filter(x => x.captura).sort((a, b) => a.captura.localeCompare(b.captura));
   AUTO = a; cur = FECHAS.length - 1;
   map.addSource('tk', { type: 'geojson', data: tankGeo() });
-  map.addLayer({ id: 'tk-fill', type: 'fill', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'fill-color': FILLCOL, 'fill-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 0.4] } });
+  map.addSource('tkd', { type: 'geojson', data: discGeo() });
+  map.addLayer({ id: 'tk-fill', type: 'fill', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'fill-color': FILLCOL, 'fill-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 0.18] } });
   map.addLayer({ id: 'tk-fix', type: 'fill', source: 'tk', filter: ['==', ['get', 'fixed'], 1], paint: { 'fill-color': '#9aa5bd', 'fill-opacity': 0.12 } });
   map.addLayer({ id: 'tk-line', type: 'line', source: 'tk', paint: { 'line-color': ['case', ['==', ['get', 'big'], 1], FILLCOL, ['==', ['get', 'fixed'], 1], 'rgba(170,195,255,.85)', 'rgba(255,255,255,.3)'], 'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 1.5, ['==', ['get', 'big'], 1], 2.6, ['==', ['get', 'fixed'], 1], 1.4, 0.8] } });
   map.addLayer({ id: 'tk-glow', type: 'line', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'line-color': FILLCOL, 'line-width': 8, 'line-blur': 6, 'line-opacity': 0.6 } }, 'tk-line');
   (function pulse(t) { if (map.getLayer('tk-glow')) map.setPaintProperty('tk-glow', 'line-width', 6 + 6 * (0.5 + 0.5 * Math.sin(t / 380))); requestAnimationFrame(pulse); })(0);
-  map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 15.6, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['case', ['boolean', ['feature-state', 'sel'], false], '', ['get', 'lab']], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-allow-overlap': false }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.6 } });
+  map.addLayer({ id: 'tk-disc', type: 'fill', source: 'tkd', paint: { 'fill-color': FILLCOL, 'fill-opacity': 0.85 } }, 'tk-line');
+  map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 15.6, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['get', 'lab'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-allow-overlap': false }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.6, 'text-opacity': ['case', ['boolean', ['feature-state', 'sel'], false], 0, 1] } });
   map.on('click', 'tk-fill', e => openTank(e.features[0].properties.id));
   map.on('click', 'tk-fix', e => { const t = TANKS.find(x => x.id === e.features[0].properties.id); toast(`${TECHO[t.techo]} · Ø ${fmt(t.d, 0)} m`); });
   map.on('mouseenter', 'tk-fill', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'tk-fill', () => map.getCanvas().style.cursor = '');
   drawChart(); render();
   try { const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?medir=1'); q.make(); $('#qrimg').innerHTML = q.createImgTag(4, 0); } catch (e) {}
+  try { const q = qrcode(0, 'M'); q.addData(VOTE); q.make(); $('#qrvote').innerHTML = q.createImgTag(4, 0); } catch (e) {}
   if (new URLSearchParams(location.search).has('medir')) {
     const fl = TANKS.filter(t => t.big); cur = Math.floor(Math.random() * FECHAS.length);
     const t = fl[Math.floor(Math.random() * fl.length)];
@@ -115,8 +126,8 @@ async function boot() {
   }
   const lo = TANKS.map(t => t.lon), la = TANKS.map(t => t.lat), mob = innerWidth < 720;
   const cam = map.cameraForBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], { padding: mob ? { top: 90, bottom: 300, left: 10, right: 10 } : { top: 60, bottom: 200, left: innerWidth > 1100 ? 340 : 20, right: innerWidth > 1100 ? 320 : 20 } });
-  setTimeout(() => map.flyTo({ ...cam, zoom: Math.min(16.6, cam.zoom + (mob ? 0.2 : 0.5)), pitch: 30, bearing: 0, duration: 7000 }), 300);
-  setTimeout(() => { cur = 0; render(); startPlay(); }, 4200);
+  map.flyTo({ ...cam, zoom: Math.min(16.6, cam.zoom + (mob ? 0.2 : 0.5)), pitch: 30, bearing: 0, duration: 2200 });
+  setTimeout(() => { cur = 0; render(); startPlay(); }, 2600);
   initSupabase();
 }
 
@@ -130,16 +141,16 @@ function drawChart() {
   const vals = S.map(s => s.total / 1e6), vmax = Math.max(...vals) * 1.12, vmin = 0;
   const X = t => pad.l + (W - pad.l - pad.r) * (t - t0) / (t1 - t0), Y = v => pad.t + (Hh - pad.t - pad.b) * (1 - (v - vmin) / (vmax - vmin));
   const pts = S.map(s => [X(s.t), Y(s.total / 1e6)]);
-  let h = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb547" stop-opacity=".45"/><stop offset="1" stop-color="#ffb547" stop-opacity="0"/></linearGradient></defs>`;
-  for (let k = 0; k <= 2; k++) { const v = vmax * k / 2; h += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${pad.l - 6}" y="${Y(v) + 4}" fill="#9aa5bd" font-size="10.5" text-anchor="end">${fmt(v, 1)}M</text>`; }
+  let h = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b7a8c" stop-opacity=".55"/><stop offset="1" stop-color="#2b7a8c" stop-opacity="0"/></linearGradient></defs>`;
+  for (let k = 0; k <= 2; k++) { const v = vmax * k / 2; h += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${pad.l - 6}" y="${Y(v) + 4}" fill="#97a1b3" font-family="DM Mono" font-size="10.5" text-anchor="end">${fmt(v, 1)}M</text>`; }
   for (let y = 2008; y <= 2026; y += 2) { const tx = X(new Date(y + '-01-01').getTime()); if (tx >= pad.l) h += `<text x="${tx}" y="${Hh - 4}" fill="#9aa5bd" font-size="10.5" text-anchor="middle">${y}</text>`; }
   h += `<path d="M${pts[0][0]},${Y(0)} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${Y(0)} Z" fill="url(#ga)"/>`;
-  h += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#ffb547" stroke-width="2.4" stroke-linejoin="round"/>`;
+  h += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#6fd0e4" stroke-width="2.4" stroke-linejoin="round"/>`;
   S.forEach((s, i) => {
     const m = s.nM > 0, on = i === cur;
     h += `<g data-i="${i}" style="cursor:pointer"><circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="14" fill="transparent"/>` +
       (on ? `<line x1="${pts[i][0]}" x2="${pts[i][0]}" y1="${pad.t}" y2="${Hh - pad.b}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/>` : '') +
-      `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${on ? 7 : 4.5}" fill="${m ? '#5ee0a0' : '#ffb547'}" stroke="#05070d" stroke-width="2"/></g>`;
+      `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${on ? 7 : 4.5}" fill="${m ? '#5fd39f' : '#7d9cf5'}" stroke="#070a10" stroke-width="2"/></g>`;
   });
   svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`); svg.innerHTML = h;
   svg.querySelectorAll('g[data-i]').forEach(g => g.onclick = () => { stopPlay(); cur = +g.dataset.i; render(); });
@@ -148,19 +159,41 @@ function drawChart() {
 function render() {
   const x = FECHAS[cur]; if (!x) return;
   const T = totals(x.release_id);
-  $('#bbl').textContent = fmt(T.total / 1e6, 2);
+  countTo(T.total / 1e6);
   $('#kdate').textContent = new Date(x.captura + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) + ` · ${x.sensor} ${x.res_m} m`;
-  $('#kpisub').innerHTML = `${TANKS.filter(t => t.big).length} techos flotantes de ${TANKS.length} tanques · <span class="pill m">${T.nM} medidos a mano</span> <span class="pill e">${T.nA} por sombra auto</span>`;
+  $('#kpisub').innerHTML = `${TANKS.filter(t => t.big).length} techos flotantes de ${TANKS.length} tanques · <span class="pill m">${T.nM} medidos a mano</span> <span class="pill e">${T.nA} proxy automático</span>`;
+  drawList();
   if (cur > 0) {
     const p = totals(FECHAS[cur - 1].release_id), d = (T.total - p.total) / p.total * 100;
-    $('#kdelta').innerHTML = `<span style="color:${d >= 0 ? '#5ee0a0' : '#ff7a6b'}">${d >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d), 1)}%</span> <span class="f">vs foto anterior</span>`;
+    $('#kdelta').innerHTML = `<span style="color:${d >= 0 ? 'var(--up-l)' : 'var(--down-l)'}">${d >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d), 1)}% · ${d >= 0 ? '+' : '−'}${fmt(Math.abs(T.total - p.total) / 1000, 0)} mil bbl</span> <span class="f">Δ vs. foto anterior</span>`;
   } else $('#kdelta').textContent = '';
-  if (map.getSource('tk')) map.getSource('tk').setData(tankGeo());
+  if (map.getSource('tk')) { map.getSource('tk').setData(tankGeo()); map.getSource('tkd').setData(discGeo()); }
   if (map.getLayer('tk-fill')) showImagery(x.release_id);
-  drawChart();
+  drawChart(); drawSpark();
   if (sel) openTank(sel, true);
 }
 
+let shown = 0, raf = 0;
+function countTo(v) {
+  cancelAnimationFrame(raf); const a = shown, t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3); shown = a + (v - a) * e; $('#bbl').textContent = fmt(shown, 2); if (k < 1) raf = requestAnimationFrame(step); };
+  raf = requestAnimationFrame(step);
+}
+function drawList() {
+  const rel = FECHAS[cur].release_id, prev = cur > 0 ? FECHAS[cur - 1].release_id : null;
+  const rows = TANKS.filter(t => t.big).map(t => { const x = fillOf(t.id, rel), p = prev ? fillOf(t.id, prev) : null; return { t, f: x?.f, src: x?.src, d: x && p ? x.f - p.f : 0 }; });
+  rows.sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  $('#list').innerHTML = rows.map(r => `<div class="row" data-id="${r.t.id}"><div><div class="n">${r.t.name}</div><div class="s">Ø ${fmt(r.t.d, 0)} m · ${r.src === 'm' ? '<span style="color:var(--up-l)">medido</span>' : r.src ? '<span style="color:var(--ia-l)">proxy</span>' : 's/d'}</div></div><div><div class="bar"><i style="width:${(r.f ?? 0) * 100}%"></i></div><div class="s" style="margin-top:3px">${r.f == null ? '—' : Math.round(r.f * 100) + '% lleno'}</div></div><div class="d" style="color:${r.d > 0.005 ? 'var(--up-l)' : r.d < -0.005 ? 'var(--down-l)' : 'var(--mut)'}">${r.d > 0.005 ? '▲' : r.d < -0.005 ? '▼' : '·'} ${fmt(Math.abs(r.d) * 100, 0)} pp</div></div>`).join('');
+  $('#list').querySelectorAll('.row').forEach(el => el.onclick = () => openTank(+el.dataset.id));
+}
+function drawSpark() {
+  const svg = $('#spark'), W = svg.clientWidth || 330, Hh = 54, S = series(); if (S.length < 2) return;
+  const v = S.map(s => s.total), mn = Math.min(...v) * 0.97, mx = Math.max(...v) * 1.02;
+  const X = i => 4 + (W - 8) * i / (S.length - 1), Y = x => 6 + (Hh - 12) * (1 - (x - mn) / (mx - mn));
+  const pts = v.map((x, i) => X(i) + ',' + Y(x)).join(' ');
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="#6fd0e4" stroke-width="2"/>` + S.map((s, i) => `<circle cx="${X(i)}" cy="${Y(s.total)}" r="${i === cur ? 5 : 2.5}" fill="${s.nM ? '#5fd39f' : i === cur ? '#eef1f6' : '#6fd0e4'}"/>`).join('') + `<text x="${W - 4}" y="12" fill="#97a1b3" font-size="10" font-family="DM Mono" text-anchor="end">curva por fecha (escala ajustada)</text>`;
+}
 function startPlay() { playing = true; $('#play').textContent = '❚❚'; clearInterval(timer); timer = setInterval(() => { cur = (cur + 1) % FECHAS.length; render(); }, 2300); }
 function stopPlay() { playing = false; $('#play').textContent = '▶'; clearInterval(timer); }
 $('#play').onclick = () => playing ? stopPlay() : startPlay();
@@ -176,7 +209,7 @@ function openTank(id, keep) {
   if (!keep) { stopPlay(); map.flyTo({ center: [t.lon, t.lat], zoom: 18.6, pitch: 0, bearing: 0, duration: 1600, padding: innerWidth < 720 ? { bottom: innerHeight * 0.5 } : { right: 340 } }); }
   const prevOut = side.querySelector('#wout')?.value, prevIn = side.querySelector('#win')?.value;
   side.innerHTML = `<button class="x" onclick="closeTank()">×</button>
-   <h3>Tanque OSM ${id}</h3>
+   <h3>${t.name} <span class="f mono">OSM ${id}</span></h3>
    <div class="f">Ø ${fmt(t.d, 0)} m · capacidad ≈ ${fmt(cap(t.d) / 1000, 0)} mil bbl (pared ${H} m supuesta)<br>Foto: ${F.captura} · ${F.sensor}</div>
    <div class="gauge"><div class="tank"><div class="oil" id="g-oil"></div><div class="roof" id="g-roof"></div></div>
    <div><div class="pct" id="g-pct">—</div><div class="f" id="g-src"></div></div></div>
@@ -226,5 +259,18 @@ async function save(t, m) {
   if (!sb) return toast('Supabase todavía no está conectado');
   const F = FECHAS[cur];
   const { error } = await sb.from('mediciones').insert({ tanque_osm_id: t.id, release_id: F.release_id, captura: F.captura, w_out: m.o, w_in: m.i, f: +m.f.toFixed(4), barriles: Math.round(cap(t.d) * m.f), fuente: 'manual' });
-  toast(error ? 'Error: ' + error.message : '✅ Medición guardada. ¡Gracias, analista orbital!');
+  if (error) return toast('Error: ' + error.message);
+  toast('✅ Medición guardada. ¡Gracias, analista orbital!');
+  const box = document.createElement('div'); box.className = 'thanks';
+  box.innerHTML = `<b>¡Gracias! Tu medición ya está en la pantalla grande.</b><div class="f" style="margin:4px 0 0">Si te gustó, votanos en la Supabase Builder Day Rosario.</div><a class="btn" href="${VOTE}" target="_blank" rel="noopener">Votá Sombra Orbital</a>`;
+  $('#save').replaceWith(box);
 }
+
+// ---------- animación "cómo se mide" ----------
+(function how(t) {
+  const hin = document.getElementById('hin'); if (!hin) return;
+  const f = 0.5 + 0.42 * Math.sin(t / 1100);
+  hin.setAttribute('cx', 64 + (1 - f) * 14); hin.setAttribute('cy', 54 + (1 - f) * 12);
+  document.getElementById('hpct').textContent = 'llenado ' + Math.round(f * 100) + '%';
+  requestAnimationFrame(how);
+})(0);

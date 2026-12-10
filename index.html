@@ -3,89 +3,150 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sombra Orbital · el petróleo de una empresa, medido desde el espacio</title>
-<meta name="description" content="Medimos cuánto crudo guarda una petrolera por la sombra de sus tanques, antes que su balance.">
+<title>Sombra Orbital: Oil From Orbit · el petróleo de una empresa, medido desde el espacio</title>
+<meta name="description" content="Reading a refinery’s oil stock from the shadows of its tanks, seen from space.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='%23e9e4d8'/%3E%3Cpath d='M32 6a26 26 0 0 1 0 52a18 26 0 0 0 0-52z' fill='%23161a22'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600;700&family=Schibsted+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
 <style>
-:root{--bg:#05070d;--panel:rgba(8,11,20,.78);--line:rgba(255,255,255,.12);--ink:#eef1f8;--mut:#9aa5bd;--oil:#ffb547;--hot:#ff5a45;--ok:#5ee0a0}
+:root{
+ --bg:#070a10;--panel:rgba(12,16,24,.86);--panel2:rgba(255,255,255,.04);--line:rgba(255,255,255,.10);--ink:#eef1f6;--mut:#97a1b3;
+ --ia:#2a5cdf;--down:#d2372b;--gold:#de7c1a;--up:#2f7d5b;--ice:#2b7a8c;
+ --ia-l:#7d9cf5;--down-l:#ff7a6e;--gold-l:#f3a654;--up-l:#5fd39f;--ice-l:#6fd0e4;
+ --fh:"Schibsted Grotesk",system-ui,sans-serif;--fb:"Hanken Grotesk",system-ui,sans-serif;--fm:"DM Mono",ui-monospace,monospace;
+}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--fb);overflow:hidden}
 #map{position:fixed;inset:0}
-.glass{background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px}
-.t{position:fixed;left:20px;top:18px;z-index:3;max-width:460px;pointer-events:none}
-.t h1{margin:0;font-size:clamp(28px,3.6vw,48px);line-height:1;letter-spacing:-1px;text-shadow:0 2px 20px #000}
-.t p{color:#c9d1e3;font-size:15px;line-height:1.45;margin:8px 0 0;text-shadow:0 1px 10px #000}
-.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hot);margin-right:8px;animation:b 1.4s infinite}
+.card{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:16px}
+.glass{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:14px}
+.mono{font-family:var(--fm)}
+.eyebrow{font-family:var(--fm);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--down);margin-right:7px;animation:b 1.4s infinite;vertical-align:1px}
 @keyframes b{50%{opacity:.2}}
-#kpi{position:fixed;right:20px;top:18px;z-index:3;padding:16px 20px;min-width:280px;text-align:right}
-#kpi .lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
-#kpi .big{font-size:clamp(40px,5vw,68px);font-weight:800;line-height:1;color:var(--oil);font-variant-numeric:tabular-nums;letter-spacing:-2px;margin:6px 0 2px}
-#kpi .big small{font-size:.38em;font-weight:600;letter-spacing:0;color:var(--ink)}
-#kpi .sub{font-size:13px;color:var(--mut)}
-#kpi .date{font-size:20px;font-weight:700;margin-top:6px}
-#kpi .delta{font-size:14px;font-weight:700;margin-top:2px}
-#tl{position:fixed;left:20px;right:20px;bottom:18px;z-index:3;padding:12px 16px 10px}
-#tl .row{display:flex;align-items:center;gap:12px}
-#play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#141a2a;color:var(--ink);font-size:16px;cursor:pointer}
-#chart{flex:1;height:120px;display:block}
-#tl .note{font-size:11.5px;color:var(--mut);margin-top:4px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em}
-.pill.m{background:rgba(94,224,160,.15);color:var(--ok)}
-.pill.e{background:rgba(255,181,71,.15);color:var(--oil)}
-#side{position:fixed;right:20px;top:200px;z-index:4;width:320px;padding:16px;display:none;max-height:calc(100vh - 380px);overflow:auto}
-#side h3{margin:0 0 4px;font-size:18px}
-#side .x{float:right;background:none;border:0;color:var(--mut);font-size:20px;cursor:pointer}
-.gauge{display:flex;gap:14px;align-items:center;margin:10px 0}
-.tank{width:74px;height:90px;border:2px solid #cfd6e6;border-top:0;border-radius:0 0 6px 6px;position:relative;overflow:hidden;background:#0c1220}
-.tank .oil{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ffcd7a,#c77a12);transition:height .6s}
-.tank .roof{position:absolute;left:-2px;right:-2px;height:5px;background:#e9edf5;transition:bottom .6s}
-.gauge .pct{font-size:34px;font-weight:800;color:var(--oil)}
-label{display:block;font-size:12.5px;color:#c9d1e3;margin-top:10px}
-input[type=range]{width:100%;accent-color:var(--oil)}
-.btn{display:block;width:100%;margin-top:12px;padding:11px;border-radius:12px;border:0;background:var(--oil);color:#1a1205;font-weight:800;font-size:15px;cursor:pointer}
-.btn.sec{background:#1b2336;color:var(--ink);border:1px solid var(--line)}
+#hd{position:fixed;left:20px;top:16px;right:400px;z-index:3;pointer-events:none}
+#hd .sig{display:inline-flex;gap:8px;align-items:center;padding:5px 10px;border-radius:999px;background:rgba(42,92,223,.18);border:1px solid rgba(42,92,223,.45);font-family:var(--fm);font-size:12px;color:#c9d6ff}
+#hd h1{font-family:var(--fh);font-weight:900;margin:10px 0 0;font-size:clamp(30px,3.9vw,58px);line-height:.98;letter-spacing:-.02em;text-shadow:0 2px 24px rgba(0,0,0,.9)}
+#hd h1 em{font-style:normal;color:var(--gold-l)}
+#hd h2{font-family:var(--fh);font-weight:700;margin:8px 0 0;font-size:clamp(16px,1.6vw,22px);color:#dfe5ef;text-shadow:0 1px 14px #000;max-width:720px}
+#hd .brand{margin-top:8px;font-size:13px;color:#c3cad6;text-shadow:0 1px 10px #000}
+#rp{position:fixed;right:16px;top:16px;bottom:16px;width:368px;z-index:4;display:flex;flex-direction:column;overflow:hidden}
+#rp .sec{padding:16px 18px;border-bottom:1px solid var(--line)}
+#bblrow{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+#bbl{font-family:var(--fm);font-weight:500;font-size:58px;line-height:1;letter-spacing:-.04em;color:var(--ice-l)}
+#bblrow small{font-family:var(--fh);font-weight:700;font-size:18px}
+#kdelta{font-family:var(--fm);font-size:15px;margin-top:6px;min-height:18px}
+#kdate{font-family:var(--fm);font-size:13px;color:#cfd6e2;margin-top:4px}
+#kpisub{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.6}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-family:var(--fm);font-size:11px;font-weight:500}
+.pill.m{background:rgba(47,125,91,.22);color:var(--up-l)}
+.pill.e{background:rgba(42,92,223,.22);color:var(--ia-l)}
+#spark{width:100%;height:54px;display:block;margin-top:10px}
+#list{flex:1;overflow:auto;padding:6px 10px 10px}
+.row{display:grid;grid-template-columns:1fr 80px 62px;gap:10px;align-items:center;padding:7px 8px;border-radius:10px;cursor:pointer}
+.row:hover{background:var(--panel2)}
+.row .n{font-size:13px;font-weight:600}.row .s{font-size:11px;color:var(--mut);font-family:var(--fm)}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.bar i{display:block;height:100%;border-radius:999px;background:var(--ice-l);transition:width .6s}
+.row .d{font-family:var(--fm);font-size:12.5px;text-align:right}
+.disc{font-size:11px;color:var(--mut);padding:10px 18px;border-top:1px solid var(--line);line-height:1.45}
+#tl{position:fixed;left:16px;right:400px;bottom:16px;z-index:3;padding:10px 14px 8px}
+#tl .r{display:flex;align-items:center;gap:12px}
+#play{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#141a26;color:var(--ink);font-size:15px;cursor:pointer}
+#chart{flex:1;height:110px;display:block}
+#tl .note{font-size:11.5px;color:var(--mut);margin-top:2px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#cards{position:fixed;left:16px;bottom:172px;z-index:3;display:flex;gap:10px;align-items:stretch}
+.qrc{display:flex;gap:10px;align-items:center;padding:10px 12px;width:228px;text-decoration:none;color:inherit}
+.qrc .q{flex:none;background:#fff;padding:5px;border-radius:9px;line-height:0}.qrc .q img{width:74px;height:74px}
+.qrc b{font-family:var(--fh);font-size:15px;display:block;margin-bottom:2px}
+.qrc.vote{border-color:rgba(222,124,26,.6);background:linear-gradient(135deg,rgba(222,124,26,.3),rgba(12,16,24,.88))}
+.qrc.vote b{color:var(--gold-l)}
+#how{padding:10px 12px;width:260px}
+#how svg{width:100%;height:auto;display:block}
 .f{font-size:12px;color:var(--mut);line-height:1.45}
-code{font-size:12px;color:#ffd89a}
-#qr{position:fixed;left:20px;top:150px;z-index:3;padding:12px;display:flex;gap:12px;align-items:center;width:300px}#qr b{font-size:16px}#why{position:fixed;left:20px;top:290px;z-index:3;padding:12px 14px;width:300px}@media (max-height:760px){#why{display:none}}
-#qrimg{flex:none;background:#fff;padding:6px;border-radius:10px;line-height:0}#qrimg img{width:96px;height:96px}
-#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:9;padding:10px 16px;display:none;font-weight:700}
+code{font-family:var(--fm);font-size:11.5px;color:var(--ice-l)}
+#side{position:fixed;left:16px;top:180px;z-index:5;width:340px;padding:16px;display:none;max-height:calc(100vh - 370px);overflow:auto}
+body.open #cards{display:none}
+#side h3{margin:0 0 4px;font-family:var(--fh);font-size:19px}
+#side .x{float:right;background:none;border:0;color:var(--mut);font-size:22px;cursor:pointer}
+.gauge{display:flex;gap:14px;align-items:center;margin:10px 0}
+.tank{width:70px;height:84px;border:2px solid #cfd6e6;border-top:0;border-radius:0 0 6px 6px;position:relative;overflow:hidden;background:#0c1220}
+.tank .oil{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#6fd0e4,#2b7a8c);transition:height .6s}
+.tank .roof{position:absolute;left:-2px;right:-2px;height:5px;background:#e9edf5;transition:bottom .6s}
+.gauge .pct{font-family:var(--fm);font-size:34px;color:var(--ice-l)}
+label{display:block;font-size:12.5px;color:#c9d1e3;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.btn{display:block;width:100%;margin-top:12px;padding:11px;border-radius:12px;border:0;background:var(--gold);color:#1b0f02;font-family:var(--fh);font-weight:800;font-size:15px;cursor:pointer;text-align:center;text-decoration:none}
+.btn.sec{background:#1b2232;color:var(--ink);border:1px solid var(--line)}
+.thanks{margin-top:12px;padding:12px;border-radius:12px;background:rgba(47,125,91,.2);border:1px solid rgba(47,125,91,.55)}
+.thanks b{font-family:var(--fh);font-size:17px;color:var(--up-l)}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:9;padding:10px 16px;display:none;font-weight:600;max-width:90vw}
 .maplibregl-ctrl-attrib{font-size:10px}
+@media (max-height:860px){#how{display:none}}
+@media (max-width:1180px){#cards{display:none}#rp{width:320px}#hd,#tl{right:350px}}
 @media (max-width:720px){
- #qr,#why{display:none}
- body.open #kpi,body.open #tl,body.open .t{display:none}
- .t{left:12px;top:10px;right:12px}.t p{font-size:13px}
- #kpi{left:12px;right:12px;top:auto;bottom:178px;min-width:0;padding:10px 14px;text-align:left}
- #kpi .big{font-size:40px}
- #tl{left:8px;right:8px;bottom:8px;padding:8px 10px}
- #chart{height:96px}
- #side{left:8px;right:8px;width:auto;max-width:calc(100vw - 16px);top:auto;bottom:8px;max-height:62vh}
+ #hd{right:12px;left:12px;top:10px}#hd h1{font-size:32px}#hd h2{font-size:14px}#hd .brand{display:none}#hd .sig{font-size:10.5px}
+ #rp{left:8px;right:8px;width:auto;top:auto;bottom:140px;height:auto}
+ #rp .sec{padding:10px 14px}#bbl{font-size:40px}#spark,#list,.disc,#kpisub,#rp .sec+.sec{display:none}
+ #tl{left:8px;right:8px;bottom:8px;padding:8px 10px}#chart{height:80px}#tl .note{display:none}
+ #side{left:8px;right:8px;width:auto;max-width:calc(100vw - 16px);top:auto;bottom:8px;max-height:64vh}
+ body.open #rp,body.open #tl,body.open #hd{display:none}
 }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div class="t"><h1>Sombra Orbital</h1><p><span class="live"></span>Cuánto crudo guarda <b>YPF en su refinería de La Plata</b>, medido por la sombra de los techos flotantes de sus tanques, foto satelital por foto satelital.</p></div>
-<div id="kpi" class="glass">
- <div class="lab">Crudo en techos flotantes · estimado</div>
- <div class="big"><span id="bbl">—</span> <small>M bbl</small></div>
- <div class="sub" id="kpisub">cargando tanques…</div>
- <div class="date" id="kdate">—</div>
- <div class="delta" id="kdelta"></div>
- <div class="sub" style="margin-top:6px"><span class="live"></span>Mediciones de la sala en vivo: <b id="nmed" style="color:#5ee0a0">0</b></div>
+<header id="hd">
+ <span class="sig"><span class="live"></span>Earnings signal · YPF (NYSE: YPF) · señal estimada</span>
+ <h1><em>Oil From Orbit</em></h1>
+ <h2>El crudo de YPF, medido por la sombra de sus tanques.</h2>
+ <div class="brand"><b style="color:#eef1f6">Sombra Orbital</b> · Refinería La Plata (Ensenada) · 149 tanques · 9 fotos satelitales reales 2017–2026</div>
+</header>
+
+<aside id="rp" class="card">
+ <div class="sec">
+  <div class="eyebrow">Total stock · techos flotantes</div>
+  <div id="bblrow"><span id="bbl">0,00</span><small>M bbl</small></div>
+  <div id="kdelta"></div>
+  <div id="kdate">—</div>
+  <svg id="spark"></svg>
+  <div id="kpisub">cargando tanques…</div>
+  <div class="f" style="margin-top:6px"><span class="live"></span>Mediciones de la sala en vivo: <b id="nmed" class="mono" style="color:var(--up-l)">0</b></div>
+ </div>
+ <div class="sec" style="padding-bottom:8px"><div class="eyebrow">Tanques · por cambio vs. foto anterior</div></div>
+ <div id="list"></div>
+ <div class="disc">Señal estimada a partir de imágenes satelitales y supuestos explícitos (pared de 16 m). No es dato oficial de YPF ni consejo de inversión.</div>
+</aside>
+
+<div id="cards">
+ <div id="qr" class="qrc card"><div class="q" id="qrimg"></div><div><b>Medí un tanque</b><span class="f">desde tu celular. Se suma acá en vivo.</span></div></div>
+ <a id="vote" class="qrc card vote" href="https://supabase.com/builderday/city/rosario" target="_blank" rel="noopener"><div class="q" id="qrvote"></div><div><b>Votá Sombra Orbital</b><span class="f">Supabase Builder Day Rosario</span></div></a>
+ <div id="how" class="card">
+  <div class="eyebrow" style="margin-bottom:6px">Cómo se mide</div>
+  <svg viewBox="0 0 240 110" aria-label="Tanque visto desde arriba con su sombra">
+   <defs><clipPath id="cp"><circle cx="64" cy="54" r="42"/></clipPath></defs>
+   <circle cx="78" cy="66" r="42" fill="#000" opacity=".6"/>
+   <circle cx="64" cy="54" r="42" fill="#30363f"/>
+   <g clip-path="url(#cp)"><circle id="hin" cx="74" cy="64" r="42" fill="#c9cfd8"/></g>
+   <circle cx="64" cy="54" r="42" fill="none" stroke="#6fd0e4" stroke-width="2"/>
+   <text x="122" y="30" fill="#97a1b3" font-family="DM Mono" font-size="10">W_out: sombra afuera</text>
+   <text x="122" y="46" fill="#97a1b3" font-family="DM Mono" font-size="10">W_in: sobre el techo</text>
+   <text x="122" y="72" fill="#6fd0e4" font-family="DM Mono" font-size="12">f = 1 − W_in/W_out</text>
+   <text x="122" y="94" fill="#eef1f6" font-family="DM Mono" font-size="13" id="hpct">llenado 60%</text>
+  </svg>
+ </div>
 </div>
-<div id="side" class="glass"></div>
+
+<div id="side" class="card"></div>
 <div id="tl" class="glass">
- <div class="row"><button id="play" title="Reproducir">❚❚</button><svg id="chart"></svg></div>
- <div class="note"><span>Cada punto = una foto real (Esri Wayback · Maxar/GeoEye). Tocá un punto para ver esa fecha; tocá un tanque para medirlo.</span><span><span class="pill m">medido</span> <span class="pill e">estimado</span></span></div>
+ <div class="r"><button id="play" title="Reproducir">❚❚</button><svg id="chart"></svg></div>
+ <div class="note"><span>Cada punto = una foto real (Esri Wayback · Maxar/GeoEye/Vantor). Tocá un punto para ver esa fecha; tocá un tanque para medirlo.</span><span><span class="pill m">medido a mano</span> <span class="pill e">proxy automático</span></span></div>
 </div>
 <div id="toast" class="glass"></div>
-<div id="qr" class="glass"><div id="qrimg"></div><div><b>Medí vos</b><br><span class="f">Escaneá, te toca un tanque y una fecha. Tu medición se suma acá en vivo.</span></div></div>
-<div id="why" class="glass"><b>Cómo se lee</b><div class="f" style="margin-top:6px">Techo flotante: flota sobre el crudo. Sombra sobre el techo ÷ sombra afuera = cuánto le falta para estar lleno.<br><code>f = 1 − W<sub>in</sub>/W<sub>out</sub></code> · <code>V = π(D/2)²·f·H</code><br><br><b style="color:#eef1f8">Lectura de negocio (inferencia):</b> si el crudo almacenado sube o baja entre fotos, cambia el inventario de la empresa antes de que lo publique su balance. Así lo usan los fondos con datos satelitales. Demostración técnica, no es dato oficial de YPF ni consejo de inversión.</div></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=1850"></script>
-<script src="app.js?v=1850"></script>
+<script src="config.js?v=185359"></script>
+<script src="app.js?v=185359"></script>
 </body>
 </html>
