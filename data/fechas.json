@@ -1,29 +1,5 @@
 [
  {
-  "release_id": 10,
-  "release": "2014-02-20",
-  "captura": "2008-11-20",
-  "sensor": "Ikonos",
-  "res_m": 1.0,
-  "proveedor": "GeoEye"
- },
- {
-  "release_id": 21750,
-  "release": "2016-11-16",
-  "captura": "2010-12-19",
-  "sensor": "WV02",
-  "res_m": 0.5,
-  "proveedor": "DigitalGlobe"
- },
- {
-  "release_id": 31026,
-  "release": "2017-02-27",
-  "captura": null,
-  "sensor": null,
-  "res_m": null,
-  "proveedor": null
- },
- {
   "release_id": 13067,
   "release": "2018-02-23",
   "captura": "2017-01-27",

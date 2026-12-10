@@ -1,6 +1,7 @@
 // Sombra Orbital · app
 const H = 16;               // altura supuesta de pared de tanque (m)
-const D_MIN = 20;           // diámetro mínimo para considerarlo techo flotante candidato (m)
+const D_MIN = 20;           // diámetro mínimo para dibujarlo como tanque grande (m)
+const TECHO = { flotante: 'Techo flotante abierto · se mide por sombra', domo: 'Domo geodésico · el nivel no se ve desde arriba', fijo: 'Techo fijo · el nivel no se ve desde arriba', chico: 'Tanque chico' };
 const BBL = 6.2898;         // barriles por m³
 const CENTER = [-57.9202, -34.8852];
 const WB = id => `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`;
@@ -44,7 +45,7 @@ function tankGeo() {
   return {
     type: 'FeatureCollection', features: TANKS.map(t => {
       const x = t.big ? fillOf(t.id, rel) : null;
-      return { type: 'Feature', id: t.id, properties: { id: t.id, d: t.d, big: t.big ? 1 : 0, f: x ? x.f : -1, src: x ? x.src : '', lab: x ? Math.round(x.f * 100) + '%' : '' }, geometry: { type: 'Polygon', coordinates: circle(t.lon, t.lat, t.d / 2) } };
+      return { type: 'Feature', id: t.id, properties: { id: t.id, d: t.d, big: t.big ? 1 : 0, fixed: t.techo === 'domo' || t.techo === 'fijo' ? 1 : 0, f: x ? x.f : -1, src: x ? x.src : '', lab: x ? Math.round(x.f * 100) + '%' : '' }, geometry: { type: 'Polygon', coordinates: circle(t.lon, t.lat, t.d / 2) } };
     })
   };
 }
@@ -57,30 +58,29 @@ const map = new maplibregl.Map({
     glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
     sources: {
       s: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imágenes © Esri, Maxar, Vantor, GeoEye · Tanques © OpenStreetMap' },
-      wbA: { type: 'raster', tiles: [WB(49059)], tileSize: 256, maxzoom: 19 },
-      wbB: { type: 'raster', tiles: [WB(49059)], tileSize: 256, maxzoom: 19 }
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#05070d' } },
       { id: 's', type: 'raster', source: 's' },
-      { id: 'wbA', type: 'raster', source: 'wbA', minzoom: 12, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700 } } },
-      { id: 'wbB', type: 'raster', source: 'wbB', minzoom: 12, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700 } } }
     ],
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] }
   },
   center: [-60, -30], zoom: 1.5
 });
-let front = 'wbA';
+let front = null;
 
 function showImagery(relId) {
-  const back = front === 'wbA' ? 'wbB' : 'wbA';
-  map.getSource(back).setTiles([WB(relId)]);
-  map.setLayoutProperty(back, 'visibility', 'visible');
-  map.setPaintProperty(back, 'raster-opacity', 0);
-  map.moveLayer(back, 'tk-fill');
-  requestAnimationFrame(() => map.setPaintProperty(back, 'raster-opacity', 1));
-  const old = front; front = back;
-  setTimeout(() => { if (front !== old) { map.setPaintProperty(old, 'raster-opacity', 0); map.setLayoutProperty(old, 'visibility', 'none'); } }, 900);
+  const id = 'wb' + relId;
+  if (!map.getSource(id)) {
+    map.addSource(id, { type: 'raster', tiles: [WB(relId)], tileSize: 256, maxzoom: 19 });
+    map.addLayer({ id, type: 'raster', source: id, minzoom: 12, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700 } } }, 'tk-fill');
+  }
+  if (front === id) return;
+  map.setLayoutProperty(id, 'visibility', 'visible');
+  map.moveLayer(id, 'tk-fill');
+  requestAnimationFrame(() => map.setPaintProperty(id, 'raster-opacity', 1));
+  const old = front; front = id;
+  if (old && map.getLayer(old)) setTimeout(() => { if (front !== old) { map.setPaintProperty(old, 'raster-opacity', 0); map.setLayoutProperty(old, 'visibility', 'none'); } }, 900);
 }
 
 const FILLCOL = ['interpolate', ['linear'], ['get', 'f'], -1, '#6b7590', 0, '#3b82f6', 0.35, '#22d3ee', 0.65, '#ffb547', 1, '#ff5a45'];
@@ -91,14 +91,16 @@ map.on('load', async () => {
     fetch('data/fechas.json').then(r => r.json()),
     fetch('data/auto.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
   ]);
-  TANKS = g.features.map(x => ({ id: x.properties.osm_id, d: x.properties.d, lat: x.properties.lat, lon: x.properties.lon, big: x.properties.d >= D_MIN }));
+  TANKS = g.features.map(x => ({ id: x.properties.osm_id, d: x.properties.d, lat: x.properties.lat, lon: x.properties.lon, big: x.properties.techo === 'flotante', techo: x.properties.techo }));
   FECHAS = f.filter(x => x.captura).sort((a, b) => a.captura.localeCompare(b.captura));
   AUTO = a; cur = FECHAS.length - 1;
   map.addSource('tk', { type: 'geojson', data: tankGeo() });
   map.addLayer({ id: 'tk-fill', type: 'fill', source: 'tk', filter: ['==', ['get', 'big'], 1], paint: { 'fill-color': FILLCOL, 'fill-opacity': 0.28 } });
-  map.addLayer({ id: 'tk-line', type: 'line', source: 'tk', paint: { 'line-color': ['case', ['==', ['get', 'big'], 1], FILLCOL, 'rgba(255,255,255,.35)'], 'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 4, ['==', ['get', 'big'], 1], 2.2, 0.8] } });
+  map.addLayer({ id: 'tk-fix', type: 'fill', source: 'tk', filter: ['==', ['get', 'fixed'], 1], paint: { 'fill-color': '#9aa5bd', 'fill-opacity': 0.12 } });
+  map.addLayer({ id: 'tk-line', type: 'line', source: 'tk', paint: { 'line-color': ['case', ['==', ['get', 'big'], 1], FILLCOL, ['==', ['get', 'fixed'], 1], 'rgba(200,210,230,.55)', 'rgba(255,255,255,.25)'], 'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 4, ['==', ['get', 'big'], 1], 2.2, 0.8] } });
   map.addLayer({ id: 'tk-lab', type: 'symbol', source: 'tk', minzoom: 15.6, filter: ['==', ['get', 'big'], 1], layout: { 'text-field': ['get', 'lab'], 'text-font': ['Open Sans Semibold'], 'text-size': 13, 'text-allow-overlap': false }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.6 } });
   map.on('click', 'tk-fill', e => openTank(e.features[0].properties.id));
+  map.on('click', 'tk-fix', e => { const t = TANKS.find(x => x.id === e.features[0].properties.id); toast(`${TECHO[t.techo]} · Ø ${fmt(t.d, 0)} m`); });
   map.on('mouseenter', 'tk-fill', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'tk-fill', () => map.getCanvas().style.cursor = '');
   drawChart(); render();
@@ -137,7 +139,7 @@ function render() {
   const T = totals(x.release_id);
   $('#bbl').textContent = fmt(T.total / 1e6, 2);
   $('#kdate').textContent = new Date(x.captura + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) + ` · ${x.sensor} ${x.res_m} m`;
-  $('#kpisub').innerHTML = `${TANKS.filter(t => t.big).length} tanques ≥${D_MIN} m · <span class="pill m">${T.nM} medidos a mano</span> <span class="pill e">${T.nA} por sombra auto</span>`;
+  $('#kpisub').innerHTML = `${TANKS.filter(t => t.big).length} techos flotantes de ${TANKS.length} tanques · <span class="pill m">${T.nM} medidos a mano</span> <span class="pill e">${T.nA} por sombra auto</span>`;
   if (cur > 0) {
     const p = totals(FECHAS[cur - 1].release_id), d = (T.total - p.total) / p.total * 100;
     $('#kdelta').innerHTML = `<span style="color:${d >= 0 ? '#5ee0a0' : '#ff7a6b'}">${d >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d), 1)}%</span> <span class="f">vs foto anterior</span>`;
