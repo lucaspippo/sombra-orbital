@@ -125,8 +125,8 @@ async function boot() {
     map.jumpTo({ center: [t.lon, t.lat], zoom: 18.4 }); render(); openTank(t.id); stopPlay(); initSupabase(); return;
   }
   const lo = TANKS.map(t => t.lon), la = TANKS.map(t => t.lat), mob = innerWidth < 720;
-  const cam = map.cameraForBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], { padding: mob ? { top: 90, bottom: 300, left: 10, right: 10 } : { top: 60, bottom: 200, left: innerWidth > 1100 ? 340 : 20, right: innerWidth > 1100 ? 320 : 20 } });
-  map.flyTo({ ...cam, zoom: Math.min(16.6, cam.zoom + (mob ? 0.2 : 0.5)), pitch: 30, bearing: 0, duration: 2200 });
+  const cam = map.cameraForBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], { padding: mob ? { top: 120, bottom: 300, left: 10, right: 10 } : { top: 170, bottom: innerHeight > 860 ? 290 : 170, left: 20, right: innerWidth < 1180 ? 350 : 400 } });
+  map.flyTo({ ...cam, zoom: Math.min(16.6, cam.zoom + 0.15), pitch: 20, bearing: 0, duration: 2200 });
   setTimeout(() => { cur = 0; render(); startPlay(); }, 2600);
   initSupabase();
 }
