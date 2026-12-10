@@ -201,8 +201,9 @@ function closeTank() { if (sel) map.setFeatureState({ source: 'tk', id: sel }, {
 function addManual(r) { (MANUAL[r.release_id] ??= {}); (MANUAL[r.release_id][r.tanque_osm_id] ??= []).push(+r.f); }
 
 async function initSupabase() {
-  if (!window.SB_URL || !window.SB_KEY || !window.supabase) { console.warn('Supabase sin configurar'); return; }
-  sb = window.supabase.createClient(window.SB_URL, window.SB_KEY, { auth: { persistSession: false } });
+  const URL_ = window.SUPABASE_URL, KEY = window.SUPABASE_ANON_KEY;
+  if (sb || !URL_ || !KEY || !window.supabase) { if (!URL_) console.warn('Supabase sin configurar (config.js)'); return; }
+  sb = window.supabase.createClient(URL_, KEY, { auth: { persistSession: false } });
   const { data, error } = await sb.from('mediciones').select('tanque_osm_id,release_id,f').limit(5000);
   if (error) { console.warn(error); return; }
   data.forEach(addManual); render();
