@@ -38,6 +38,10 @@ Tanque lleno → techo arriba → casi sin sombra adentro. Tanque vacío → tec
 | Llenado "por sombra auto" | script que detecta píxeles oscuros en la medialuna exterior e interior de cada tanque ≥ 20 m | **proxy medido**, ruidoso: no distingue techos fijos de flotantes ni corrige nubes o desalineaciones |
 | Llenado "medido a mano" | personas que ajustan W_out y W_in sobre la foto desde la app; se guarda en Supabase | medido por personas |
 | Altura de pared `H = 16 m` | supuesto típico para tanques de crudo grandes | **supuesto** |
+| Crudo procesado por mes en YPF La Plata | Secretaría de Energía, datos.energia.gob.ar (petróleo procesado por refinería, m³) | real, oficial |
+| Brent en la fecha de cada foto | FRED, serie DCOILBRENTEU (USD/bbl) | real |
+| Dirección y altura del sol | cálculo astronómico para la fecha de captura a las 10:30 hora solar | **supuesto** (la hora exacta de la toma no es pública en Wayback) |
+| Ilustraciones de la portada | generadas con IA y rotuladas así en pantalla | ilustrativo, no es dato |
 | Tanques sin medición | se completan con el llenado promedio de los medidos en esa fecha | **estimado** |
 | Total en barriles | suma de los anteriores | **estimado** |
 
@@ -58,6 +62,8 @@ Sitio estático (sin build) en GitHub Pages · MapLibre GL 5 (globo) · Esri Wor
 
 - Imágenes: Esri World Imagery / World Imagery Wayback (© Esri, Maxar, GeoEye, Vantor y colaboradores), uso de visualización según los términos de Esri.
 - Tanques: © colaboradores de OpenStreetMap, licencia ODbL.
+- Refinación: Secretaría de Energía de la Nación, datos abiertos.
+- Brent: Federal Reserve Bank of St. Louis (FRED), serie DCOILBRENTEU, fuente original U.S. EIA.
 - Método: basado en la literatura pública sobre estimación de volumen de tanques de techo flotante por sombras (p. ej. el repo `kheyer/Oil-Tank-Volume-Estimation` y el dataset de Kaggle "Airbus Oil Storage Detection"/"Oil Storage Tanks"). Código propio, escrito durante el evento.
 
 ## Aviso
