@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sombra Orbital · el petróleo de una empresa, medido desde el espacio</title>
+<meta name="description" content="Medimos cuánto crudo guarda una petrolera por la sombra de sus tanques, antes que su balance.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='%23e9e4d8'/%3E%3Cpath d='M32 6a26 26 0 0 1 0 52a18 26 0 0 0 0-52z' fill='%23161a22'/%3E%3C/svg%3E">
+<link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#05070d;color:#eef1f8;font-family:system-ui,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0}
+.t{position:fixed;left:24px;top:22px;z-index:2;max-width:520px}
+.t h1{margin:0;font-size:clamp(30px,4vw,52px);line-height:1;letter-spacing:-1px}
+.t p{color:#b9c2d6;font-size:16px;line-height:1.45}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a45;margin-right:8px;animation:b 1.4s infinite}
+@keyframes b{50%{opacity:.2}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="t"><h1>Sombra Orbital</h1><p><span class="live"></span>El petróleo de una sola empresa, medido por la sombra de sus tanques desde el espacio. En construcción en vivo · Supabase Builder Day Rosario.</p></div>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const map=new maplibregl.Map({container:'map',style:{version:8,projection:{type:'globe'},
+ sources:{s:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19}},
+ layers:[{id:'bg',type:'background',paint:{'background-color':'#05070d'}},{id:'s',type:'raster',source:'s'}],
+ sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]}},center:[-60,-30],zoom:1.5,attributionControl:{compact:true}});
+map.on('load',()=>setTimeout(()=>map.flyTo({center:[-57.905,-34.885],zoom:16.2,pitch:45,bearing:-20,duration:9000}),600));
+</script>
+</body>
+</html>
