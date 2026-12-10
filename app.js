@@ -103,6 +103,7 @@ async function boot() {
   TANKS.forEach(t => t.name ??= 'OSM ' + t.id);
   FECHAS = f.filter(x => x.captura).sort((a, b) => a.captura.localeCompare(b.captura));
   AUTO = a; cur = FECHAS.length - 1;
+  Promise.all([fetch('data/modelo.json?v=1912').then(r => r.json()), fetch('data/ypf_semanal.json?v=1912').then(r => r.json())]).then(([m, y]) => prediction(m, y)).catch(e => console.warn(e));
   fetch('data/externos.json?v=1905').then(r => r.json()).then(j => { EXT = j; render(); }).catch(() => {});
   map.addSource('tk', { type: 'geojson', data: tankGeo() });
   map.addSource('tkd', { type: 'geojson', data: discGeo() });
@@ -328,3 +329,30 @@ async function save(t, m) {
   document.getElementById('hpct').textContent = 'llenado ' + Math.round(f * 100) + '%';
   requestAnimationFrame(how);
 })(0);
+
+
+// ---------- próxima lectura: modelo simple y transparente ----------
+const pct = (v, d = 1) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v) * 100, d) + '%';
+function prediction(M, Y) {
+  const P = M.provisorio, U = M.ultimo, B = M.backtest, n = FECHAS.length;
+  const Tn = totals(FECHAS[n - 1].release_id), Tp = totals(FECHAS[n - 2].release_id), ds = Tn.total / Tp.total - 1;
+  $('#px').textContent = 'US$ ' + fmt(M.precio_actual.usd, 2);
+  $('#pxd').textContent = 'cierre semanal ' + M.precio_actual.fecha;
+  const up = P.pred >= 0;
+  $('#pcall').innerHTML = `<span style="color:${up ? 'var(--up-l)' : 'var(--down-l)'}">${up ? '▲' : '▼'} ${pct(P.pred)} el próximo trimestre</span> <span class="mono f">→ US$ ${fmt(P.precio_implicito, 2)}</span>`;
+  $('#ptxt').innerHTML = `Los tanques de La Plata ${ds >= 0 ? 'subieron' : 'bajaron'} <b style="color:${ds >= 0 ? 'var(--up-l)' : 'var(--down-l)'}">${pct(ds)}</b> desde la foto anterior (satélite) y el crudo procesado en octubre va <b style="color:${P.dref >= 0 ? 'var(--up-l)' : 'var(--down-l)'}">${pct(P.dref)}</b> vs. el 3T (Secretaría de Energía) → el modelo anticipa <b>${pct(P.pred)}</b> para YPF hasta fin de marzo, cuando se conoce el balance del 4T.`;
+  $('#pbt').innerHTML = `Modelo: retorno del trimestre siguiente = <span class="mono">${pct(M.a)} + ${fmt(M.b, 2)} × Δ refinación</span> (${M.n} trimestres, correlación ${fmt(M.corr, 2)}). Backtest fuera de muestra: acertó la dirección en <b>${B.aciertos} de ${B.total}</b> (${fmt(B.aciertos / B.total * 100, 0)}%); decir siempre «sube» acertaba ${B.base_siempre_sube}. Lectura anterior (3T): esperaba ${pct(U.pred)}, la acción va ${pct(U.real_hasta_hoy)} desde el ${U.fecha_inicio}.`;
+  if (!window.LightweightCharts) return;
+  const el = $('#candles'), ch = LightweightCharts.createChart(el, { height: 180, width: el.clientWidth, layout: { background: { color: 'transparent' }, textColor: '#97a1b3', fontFamily: 'DM Mono', fontSize: 10 }, grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(255,255,255,.06)' } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false }, crosshair: { mode: 0 } });
+  const v = Y.velas.filter(c => c.time >= '2023-06-01');
+  const cs = ch.addCandlestickSeries({ upColor: '#2f7d5b', downColor: '#d2372b', borderUpColor: '#5fd39f', borderDownColor: '#ff7a6e', wickUpColor: '#5fd39f', wickDownColor: '#ff7a6e' });
+  cs.setData(v);
+  const snap = d => { const p = v.filter(c => c.time <= d); return p.length ? p[p.length - 1].time : null; };
+  const mk = FECHAS.map(f => snap(f.captura)).filter(t => t && t > v[0].time).map(t => ({ time: t, position: 'belowBar', color: '#6fd0e4', shape: 'arrowUp', text: '📷' }));
+  cs.setMarkers(mk);
+  const ps = ch.addLineSeries({ color: '#f3a654', lineWidth: 2, lineStyle: 2, lastValueVisible: true, priceLineVisible: false });
+  ps.setData([{ time: v[v.length - 1].time, value: v[v.length - 1].close }, { time: '2027-03-31', value: P.precio_implicito }]);
+  ps.setMarkers([{ time: '2027-03-31', position: 'inBar', color: '#f3a654', shape: 'circle', text: '◆ ' + pct(P.pred) }]);
+  ch.timeScale().fitContent();
+  addEventListener('resize', () => ch.applyOptions({ width: el.clientWidth }));
+}
