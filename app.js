@@ -88,9 +88,9 @@ const FILLCOL = ['interpolate', ['linear'], ['get', 'f'], -1, '#6b7590', 0, '#3b
 map.on('load', () => boot().catch(e => { console.error(e); $('#kpisub').textContent = 'Error: ' + e.message; }));
 async function boot() {
   const [g, f, a] = await Promise.all([
-    fetch('data/tanques.geojson').then(r => r.json()),
-    fetch('data/fechas.json').then(r => r.json()),
-    fetch('data/auto.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    fetch('data/tanques.geojson?v=1848').then(r => r.json()),
+    fetch('data/fechas.json?v=1848').then(r => r.json()),
+    fetch('data/auto.json?v=1848').then(r => r.ok ? r.json() : {}).catch(() => ({}))
   ]);
   TANKS = g.features.map(x => ({ id: x.properties.osm_id, d: x.properties.d, lat: x.properties.lat, lon: x.properties.lon, big: x.properties.techo === 'flotante', techo: x.properties.techo }));
   FECHAS = f.filter(x => x.captura).sort((a, b) => a.captura.localeCompare(b.captura));
