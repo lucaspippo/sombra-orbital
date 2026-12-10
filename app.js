@@ -253,6 +253,7 @@ function openTank(id, keep) {
   const t = TANKS.find(x => x.id === id); if (!t) return;
   if (sel && sel !== id) map.setFeatureState({ source: 'tk', id: sel }, { sel: false });
   sel = id; map.setFeatureState({ source: 'tk', id }, { sel: true });
+  if (map.getSource('tkd')) map.getSource('tkd').setData(discGeo());
   const F = FECHAS[cur], x = fillOf(id, F.release_id);
   const side = $('#side'); side.style.display = 'block'; document.body.classList.add('open');
   if (!keep) { stopPlay(); map.flyTo({ center: [t.lon, t.lat], zoom: 18.6, pitch: 0, bearing: 0, duration: 1600, padding: innerWidth < 720 ? { bottom: innerHeight * 0.5 } : { right: 340 } }); }
@@ -285,7 +286,7 @@ function openTank(id, keep) {
   $('#save').onclick = () => save(t, upd());
   $('#otro').onclick = () => { const fl = TANKS.filter(t => t.big); cur = Math.floor(Math.random() * FECHAS.length); render(); openTank(fl[Math.floor(Math.random() * fl.length)].id); };
 }
-function closeTank() { clearSun(); if (sel) map.setFeatureState({ source: 'tk', id: sel }, { sel: false }); sel = null; $('#side').style.display = 'none'; document.body.classList.remove('open'); }
+function closeTank() { clearSun(); setTimeout(() => map.getSource('tkd') && map.getSource('tkd').setData(discGeo()), 0); if (sel) map.setFeatureState({ source: 'tk', id: sel }, { sel: false }); sel = null; $('#side').style.display = 'none'; document.body.classList.remove('open'); }
 
 // ---------- Supabase ----------
 let NMED = 0;
