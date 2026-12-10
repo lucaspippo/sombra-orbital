@@ -1,71 +1,71 @@
-# Sombra Orbital
+# Sombra Orbital · Oil From Orbit
 
-**Cuánto crudo guarda una petrolera, medido desde el espacio por la sombra de sus tanques — antes de que salga su balance.**
+**Cuánto crudo guarda YPF en su refinería de La Plata, medido desde el espacio por la sombra de sus tanques.**
 
-App en vivo: https://lucaspippo.github.io/sombra-orbital/
+**App en vivo:** https://lucaspippo.github.io/sombra-orbital/ · **Votá el proyecto:** https://supabase.com/builderday/city/rosario/p/sombra-orbital
 
-Construido en vivo en la **Supabase Builder Day Rosario** (10/12/2026, 90 minutos).
+![Sombra Orbital](img/captura.jpg)
 
-## Qué es
-
-Una sola empresa: **YPF, Refinería La Plata (Ensenada, Buenos Aires)**. Sobre la imagen satelital de alta resolución (0,3–1 m) dibujamos los 149 tanques que OpenStreetMap tiene mapeados en la refinería, medimos cuánto están llenos los de techo flotante y sumamos los barriles. Después repetimos la medición en las 12 fotos históricas distintas que Esri Wayback tiene del lugar (2008 → 2026) y graficamos cómo sube y baja el crudo almacenado.
-
-Es la idea que popularizaron firmas de "datos alternativos" (Orbital Insight, Ursa Space, Kayrros): mirar desde órbita la operación física de una empresa para anticipar sus números antes que el balance. Acá lo mostramos como **inferencia y demostración técnica**, no como consejo de inversión ni como el stock real de YPF.
+Construido en vivo en la Supabase Builder Day Rosario (10/12/2026, 90 minutos).
 
 ## Cómo mide
 
-Un tanque de techo flotante tiene un techo que flota sobre el crudo. Cuando el sol pega de costado, la pared tira dos sombras en forma de medialuna:
-
-- **afuera** del tanque, sobre el piso: `W_out = H / tan(e)`
-- **sobre el techo**, adentro: `W_in = (H − h) / tan(e)`
-
-donde `H` es la altura de la pared, `h` la altura del crudo y `e` la elevación del sol. Dividiendo, la elevación del sol se cancela:
+El techo de un tanque de techo flotante flota sobre el crudo. Con el sol de costado, la pared tira dos sombras en medialuna: una afuera (`W_out = H / tan e`) y otra sobre el techo (`W_in = (H − h) / tan e`). Al dividirlas se cancela la elevación del sol:
 
 ```
-f = h / H = 1 − W_in / W_out          (fracción de llenado)
-V = π · (D/2)² · h                    (m³)
-barriles = V · 6,29
+llenado f = 1 − W_in / W_out
+volumen V = π · (D/2)² · f · H        barriles = V · 6,29
 ```
 
-Tanque lleno → techo arriba → casi sin sombra adentro. Tanque vacío → techo abajo → la sombra interior es tan ancha como la exterior.
+- **Tanques:** los 149 de la refinería en OpenStreetMap. Los clasifiqué a mano por tipo de techo: 12 de techo flotante abierto, que son los que se miden; 14 domos geodésicos y el resto de techo fijo o chicos, que desde arriba no muestran el nivel.
+- **Fotos:** 9 fechas distintas de Esri World Imagery Wayback (Maxar, GeoEye, Vantor; 0,31–0,5 m), entre 2017 y 2026, cada una con su fecha real de captura.
+- **Sol:** azimut y elevación calculados para cada fecha a las 10:30 hora solar. Se dibujan sobre el tanque junto con W_in y W_out.
+- **Medición en vivo:** desde el celular, cualquiera ajusta W_out y W_in sobre la foto. La medición se guarda en Supabase y la pantalla grande la suma en tiempo real.
 
-## Qué es real y qué es estimado
+## Modelo de "próxima lectura" (experimental)
 
-| Dato | Origen | Estado |
-|---|---|---|
-| Posición y diámetro de los 149 tanques | OpenStreetMap (`man_made=storage_tank`) vía Overpass | real |
-| 12 fotos históricas y su fecha de captura, sensor y resolución | Esri World Imagery Wayback + metadatos (Maxar, GeoEye, Vantor) | real |
-| Llenado "por sombra auto" | script que detecta píxeles oscuros en la medialuna exterior e interior de cada tanque ≥ 20 m | **proxy medido**, ruidoso: no distingue techos fijos de flotantes ni corrige nubes o desalineaciones |
-| Llenado "medido a mano" | personas que ajustan W_out y W_in sobre la foto desde la app; se guarda en Supabase | medido por personas |
-| Altura de pared `H = 16 m` | supuesto típico para tanques de crudo grandes | **supuesto** |
-| Crudo procesado por mes en YPF La Plata | Secretaría de Energía, datos.energia.gob.ar (petróleo procesado por refinería, m³) | real, oficial |
-| Brent en la fecha de cada foto | FRED, serie DCOILBRENTEU (USD/bbl) | real |
-| Dirección y altura del sol | cálculo astronómico para la fecha de captura a las 10:30 hora solar | **supuesto** (la hora exacta de la toma no es pública en Wayback) |
-| Ilustraciones de la portada | generadas con IA y rotuladas así en pantalla | ilustrativo, no es dato |
-| Tanques sin medición | se completan con el llenado promedio de los medidos en esa fecha | **estimado** |
-| Total en barriles | suma de los anteriores | **estimado** |
+`retorno de YPF en el trimestre siguiente = a + b × variación trimestral del crudo procesado en YPF La Plata`
+
+- **Datos:** 39 trimestres (2016–2026) de la Secretaría de Energía y velas semanales de YPF (NYSE).
+- **Ajuste:** a = +7,0 %, b = 1,15, correlación 0,29.
+- **Backtest fuera de muestra** (ventana creciente): acertó la dirección en **18 de 31 trimestres (58 %)**. Decir siempre "sube" acertaba 20 de 31.
+- **Conclusión:** la señal es débil, y la app lo dice en pantalla. Es una demostración del método, no un consejo de inversión.
+
+El cálculo está en [`data/modelo.json`](data/modelo.json).
 
 ## Supabase
 
-- Tabla `tanques`: los 149 tanques de la refinería.
-- Tabla `mediciones`: cada medición (tanque, foto de Wayback, W_out, W_in, f, barriles, fuente).
-- **RLS**: cualquiera puede leer; el rol anónimo solo puede **insertar** mediciones manuales válidas; nadie puede editar ni borrar.
-- **Realtime**: la sala mide tanques desde el celular y la pantalla grande suma en vivo, sin login.
+| Producto | Uso | Archivo |
+|---|---|---|
+| Database (Postgres) | tablas `tanques` (149) y `mediciones` | [`supabase/schema.sql`](supabase/schema.sql), [`supabase/seed_tanques.sql`](supabase/seed_tanques.sql) |
+| Row Level Security | lectura pública; la clave anónima solo puede **insertar** mediciones manuales válidas; nadie edita ni borra | [`supabase/schema.sql`](supabase/schema.sql) |
+| Realtime | `postgres_changes` sobre `mediciones`: la sala mide desde el celular y la pantalla suma en vivo, sin login | [`app.js`](app.js) |
 
-Esquema en [`supabase/schema.sql`](supabase/schema.sql) y datos iniciales en [`supabase/seed_tanques.sql`](supabase/seed_tanques.sql).
+El front usa la clave publicable, que es pública por diseño ([`config.js`](config.js)). Nunca se usa la clave de servicio.
 
-## Stack
+## Qué es real y qué es estimado
 
-Sitio estático (sin build) en GitHub Pages · MapLibre GL 5 (globo) · Esri World Imagery y Wayback · supabase-js 2 · Python + NumPy para el medidor automático.
+| Dato | Fuente | Estado |
+|---|---|---|
+| Posición y diámetro de los tanques | OpenStreetMap | real (los contornos pueden correrse unos metros respecto de la foto) |
+| Fotos, fecha, sensor y resolución | Esri Wayback + metadatos | real |
+| Tipo de techo | clasificación visual propia | criterio propio |
+| Llenado "proxy automático" | detección de píxeles oscuros en las medialunas | **proxy ruidoso** |
+| Llenado "medido a mano" | personas, desde la app | medido |
+| Altura de pared H = 16 m y hora de la foto (10:30 hora solar) | supuestos típicos | **supuesto** |
+| Total en barriles | suma de lo anterior | **estimado** |
+| Crudo procesado en YPF La Plata | Secretaría de Energía | real, oficial |
+| Brent y velas de YPF | FRED (DCOILBRENTEU) y Yahoo Finance | real |
+| Ilustraciones de la portada | generadas con IA, rotuladas así en pantalla | ilustrativo |
 
-## Fuentes y licencias
+## Stack, fuentes y licencias
 
-- Imágenes: Esri World Imagery / World Imagery Wayback (© Esri, Maxar, GeoEye, Vantor y colaboradores), uso de visualización según los términos de Esri.
-- Tanques: © colaboradores de OpenStreetMap, licencia ODbL.
-- Refinación: Secretaría de Energía de la Nación, datos abiertos.
-- Brent: Federal Reserve Bank of St. Louis (FRED), serie DCOILBRENTEU, fuente original U.S. EIA.
-- Método: basado en la literatura pública sobre estimación de volumen de tanques de techo flotante por sombras (p. ej. el repo `kheyer/Oil-Tank-Volume-Estimation` y el dataset de Kaggle "Airbus Oil Storage Detection"/"Oil Storage Tanks"). Código propio, escrito durante el evento.
+- **Stack:** sitio estático en GitHub Pages, sin build. Usa MapLibre GL 5, lightweight-charts 4 y supabase-js 2; el medidor automático es Python + NumPy.
+- **Imágenes:** © Esri, Maxar, GeoEye, Vantor, según los términos de Esri.
+- **Tanques:** © colaboradores de OpenStreetMap (ODbL).
+- **Refinación:** Secretaría de Energía de la Nación (datos abiertos).
+- **Brent:** FRED / U.S. EIA.
+- **YPF:** Yahoo Finance.
+- **Método:** inspirado en la literatura pública sobre volumen de tanques de techo flotante por sombras. El código es propio y se escribió durante el evento.
 
-## Aviso
-
-Sombra Orbital es una demostración técnica hecha en 90 minutos. Las cifras son estimaciones con supuestos explícitos; no representan datos oficiales de YPF ni constituyen recomendación de inversión.
+*Modelo experimental, no es consejo de inversión ni dato oficial de YPF.*
