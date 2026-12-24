@@ -1,0 +1,11 @@
+{
+  "name": "sombra-orbital",
+  "private": true,
+  "description": "Oil From Orbit: llenado de tanques de YPF La Plata medido por sombras satelitales",
+  "scripts": {
+    "test": "node --test tests/",
+    "typecheck": "npx --yes -p typescript@5 tsc -p jsconfig.json",
+    "eval": "python3 eval/backtest.py",
+    "test:py": "python3 -m unittest discover -s tests -p 'test_*.py'"
+  }
+}

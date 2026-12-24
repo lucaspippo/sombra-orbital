@@ -1,0 +1,19 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm test
+      - run: npm run typecheck
+      - run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: El backtest reproduce data/modelo.json
+        run: python3 eval/backtest.py --check
+      - name: Sin secretos en el repo
+        run: |
+          if grep -rEn "service_role|sb_secret_|-----BEGIN [A-Z ]*PRIVATE KEY" --exclude-dir=.git --exclude=ci.yml --exclude=README.md --exclude=schema.sql --exclude=config.js . ; then echo "posible secreto"; exit 1; fi

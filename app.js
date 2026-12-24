@@ -2,7 +2,6 @@
 const H = 16;               // altura supuesta de pared de tanque (m)
 const D_MIN = 20;           // diámetro mínimo para dibujarlo como tanque grande (m)
 const TECHO = { flotante: 'Techo flotante abierto · se mide por sombra', domo: 'Domo geodésico · el nivel no se ve desde arriba', fijo: 'Techo fijo · el nivel no se ve desde arriba', chico: 'Tanque chico' };
-const BBL = 6.2898;         // barriles por m³
 const CENTER = [-57.9202, -34.8852];
 const VOTE = 'https://supabase.com/builderday/city/rosario/p/sombra-orbital';
 const WB = id => `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`;
@@ -11,7 +10,7 @@ let EXT = null, TANKS = [], FECHAS = [], AUTO = {}, MANUAL = {}; // MANUAL[rel][
 let cur = 0, playing = true, timer = null, sel = null, sb = null;
 const $ = s => document.querySelector(s);
 const fmt = (n, d = 1) => n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
-const cap = d => Math.PI * (d / 2) ** 2 * H * BBL;
+const cap = d => SombraGeo.capacityBbl(d, H);
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); }
 
@@ -216,17 +215,9 @@ $('#play').onclick = () => playing ? stopPlay() : startPlay();
 addEventListener('resize', drawChart);
 
 // ---------- sol ----------
-// Hora de captura supuesta: 10:30 hora solar local (típica de los satélites ópticos de órbita heliosincrónica).
-function sunPos(dateStr, lat, lon) {
-  const d = new Date(dateStr + 'T00:00:00Z'), doy = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
-  const g = 2 * Math.PI / 365 * (doy - 1);
-  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
-  const ha = (10.5 - 12) * 15 * Math.PI / 180, la = lat * Math.PI / 180;
-  const el = Math.asin(Math.sin(la) * Math.sin(decl) + Math.cos(la) * Math.cos(decl) * Math.cos(ha));
-  let az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(decl) * Math.cos(la)) + Math.PI; // desde el norte, horario
-  return { el: el * 180 / Math.PI, az: (az * 180 / Math.PI) % 360 };
-}
-function offs(lon, lat, m, azDeg) { const a = azDeg * Math.PI / 180; return [lon + m * Math.sin(a) / (111320 * Math.cos(lat * Math.PI / 180)), lat + m * Math.cos(a) / 110540]; }
+// La geometría pura vive en lib/geometry.js (con tests). Hora de captura supuesta: 10:30 hora solar local.
+const sunPos = (dateStr, lat) => SombraGeo.sunPos(dateStr, lat);
+const offs = SombraGeo.offset;
 function drawSun(t, o, i) {
   const F = FECHAS[cur], s = sunPos(F.captura, t.lat, t.lon), sh = (s.az + 180) % 360, r = t.d / 2;
   const near = offs(t.lon, t.lat, r, s.az), far = offs(t.lon, t.lat, r, sh);

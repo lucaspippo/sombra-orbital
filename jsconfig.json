@@ -1,0 +1,1 @@
+{ "compilerOptions": { "checkJs": true, "allowJs": true, "noEmit": true, "strict": true, "target": "ES2020", "module": "commonjs", "types": [] }, "include": ["lib/**/*.js"] }
