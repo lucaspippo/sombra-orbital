@@ -77,7 +77,7 @@ Backtest fuera de muestra con ventana creciente (cada trimestre se predice ajust
 
 **Lectura honesta:** con 31 observaciones, una señal que acierta 58 % no se distingue del azar, y el 65 % de "siempre sube" refleja que YPF subió en la mayoría de esos trimestres (la ordenada a = +7 % hace casi todo el trabajo). Además la última lectura publicada en la app esperaba +2,1 % para el 4T de 2026 y la acción acumulaba −33 % al 10/12 (período aún abierto). **La señal es débil y no hay evidencia de poder predictivo.** La app lo dice en pantalla.
 
-**Variantes probadas** ([`eval/variants.py`](eval/variants.py), resultados en [`eval/variants.txt`](eval/variants.txt)): solo media histórica (17/31), ventana móvil de 20 trimestres (17/31), Δ promedio de 2 trimestres (16/31) y un control de momentum de precio (21/31). Ninguna se adoptó: son 5 intentos sobre las mismas 31 muestras, así que el 21/31 del momentum (p ≈ 0,07 vs. azar) sería un hallazgo falso con alta probabilidad si se lo promoviera sin datos nuevos.
+**Variantes probadas** ([`eval/variants.py`](eval/variants.py), resultados en [`eval/variants.txt`](eval/variants.txt)): solo media histórica (17/31), ventana móvil de 20 trimestres (17/31), Δ promedio de 2 trimestres (16/31) y un control de momentum de precio (21/31). Ninguna se adoptó: son 5 intentos sobre las mismas 31 muestras, así que el 21/31 del momentum (p ≈ 0,04 vs. azar, p ≈ 0,43 contra la tasa base de 65 %; sin corregir por los 5 intentos) no alcanza para promoverlo sin datos nuevos.
 
 **Otras limitaciones**
 - Solo 12 tanques medibles, 9 fotos y supuestos fuertes: pared H = 16 m y hora de captura 10:30 solar (la hora real del satélite no se conoce por foto).
