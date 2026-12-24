@@ -143,4 +143,8 @@ El front usa la clave publicable, que es pública por diseño ([`config.js`](con
 - **YPF:** Yahoo Finance.
 - **Método:** inspirado en la literatura pública sobre volumen de tanques de techo flotante por sombras. El código es propio y se escribió durante el evento.
 
+## Licencia
+
+Código bajo [MIT](LICENSE). Los datos e imágenes de terceros mantienen sus licencias (ver arriba).
+
 *Modelo experimental, no es consejo de inversión ni dato oficial de YPF.*
