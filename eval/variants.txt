@@ -1,0 +1,5 @@
+base (a + b*Δref)                      dirección 18/31  MAE 0.2812
+solo media histórica                   dirección 17/31  MAE 0.2828
+base con ventana móvil 20q             dirección 17/31  MAE 0.2855
+Δref promedio 2 trimestres             dirección 16/31  MAE 0.2944
+solo momentum de precio (control)      dirección 21/31  MAE 0.2583
